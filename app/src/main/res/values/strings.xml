@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Beam</string>
+    <string name="widget_room">Room controls</string>
+    <string name="widget_room_desc">On/off, brightness and warmth bars, and scenes for one room</string>
+    <string name="widget_scenes">Scene grid</string>
+    <string name="widget_scenes_desc">One-tap grid of all your scenes</string>
+    <string name="tile_1">Beam 1</string>
+    <string name="tile_2">Beam 2</string>
+    <string name="tile_3">Beam 3</string>
+</resources>
