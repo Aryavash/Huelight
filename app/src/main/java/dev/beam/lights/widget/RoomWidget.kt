@@ -112,7 +112,8 @@ private fun RoomContent(room: Room?, data: AppData, live: Map<String, LiveLight>
     ) {
         if (room == null) {
             Text(
-                "Create a room in Beam to use this widget",
+                if (isOnLockScreen()) "Unlock and create a room in Beam to use this widget"
+                else "Create a room in Beam to use this widget",
                 modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()),
                 style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, textAlign = TextAlign.Center),
             )

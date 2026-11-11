@@ -16,6 +16,19 @@ object WidgetKeys {
     val hue = ActionParameters.Key<Float>("hue")
 }
 
+/**
+ * True when the widget host placed this widget on the lock screen (keyguard). Hosts that follow the
+ * platform API (AOSP lock screen widgets, One UI where supported) report this via the host-category option.
+ *
+ * Lock-screen rule: every control must be an [actionRunCallback] outside a lazy list. Those are broadcasts and
+ * run without unlocking. Lazy-list items and activity launches go through an activity and prompt for unlock.
+ */
+@androidx.compose.runtime.Composable
+internal fun isOnLockScreen(): Boolean =
+    androidx.glance.appwidget.LocalAppWidgetOptions.current.getInt(
+        android.appwidget.AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, -1,
+    ) == android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
+
 /** Colour swatches on the widget (hue in degrees). */
 val COLOR_STOPS = listOf(0f, 25f, 50f, 130f, 190f, 225f, 275f, 320f)
 
