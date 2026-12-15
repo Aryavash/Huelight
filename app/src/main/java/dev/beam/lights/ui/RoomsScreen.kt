@@ -1,7 +1,9 @@
 package dev.beam.lights.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,16 +86,25 @@ fun RoomsScreen(onGoToLights: () -> Unit, onOpenRoom: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp),
+            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (data.lights.isEmpty()) {
                 item {
-                    EmptyHint("No lights yet", "Pair your Hue Bluetooth bulbs first. Scanning the QR code on a bulb is quickest.", "Add lights", onGoToLights)
+                    EmptyHint(
+                        "Let's add your first light",
+                        "Turn the bulb on, keep your phone close, and scan the QR code printed on the bulb or its box.",
+                        "Add your first light",
+                        onGoToLights,
+                    )
                 }
             } else if (data.rooms.isEmpty()) {
                 item {
-                    EmptyHint("No rooms yet", "Group your lights into rooms to control them together.", "New room") {
+                    EmptyHint(
+                        "Now make a room",
+                        "Put your lights in a room, like \"Living room\", to switch and dim them together.",
+                        "Create a room",
+                    ) {
                         editing = Room(Store.newId(), "", emptyList())
                     }
                 }
@@ -101,24 +114,41 @@ fun RoomsScreen(onGoToLights: () -> Unit, onOpenRoom: (String) -> Unit) {
                     SectionLabel("Quick scenes")
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 6.dp).tourTarget("quick_scenes"),
                     ) {
                         items(data.scenes.take(12), key = { it.id }) { SceneChip(it) }
                     }
                 }
             }
-            if (data.rooms.isNotEmpty()) item { SectionLabel("Rooms") }
-            items(data.rooms, key = { it.id }) { room ->
-                RoomCard(room, live, onOpen = { onOpenRoom(room.id) })
+            if (data.rooms.isNotEmpty()) item {
+                SectionLabel("Rooms")
+                Text(
+                    "Tap a room to open it · drag across it to dim",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
-        }
-        if (data.lights.isNotEmpty()) {
-            ExtendedFloatingActionButton(
-                onClick = { editing = Room(Store.newId(), "", emptyList()) },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("Room") },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
+            itemsIndexed(data.rooms, key = { _, r -> r.id }) { i, room ->
+                RoomCard(room, live, onOpen = { onOpenRoom(room.id) }, first = i == 0)
+            }
+            if (data.rooms.isNotEmpty()) item {
+                // "Add room" sits at the end of the list, like the Hue app, instead of a floating button.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
+                        .clickable { editing = Room(Store.newId(), "", emptyList()) }
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Add room", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 
@@ -152,75 +182,119 @@ fun EmptyHint(title: String, body: String, action: String?, onAction: () -> Unit
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        if (action != null) androidx.compose.material3.FilledTonalButton(onClick = onAction) { Text(action) }
+        if (action != null) androidx.compose.material3.Button(
+            onClick = onAction,
+            modifier = Modifier.tourTarget("empty_action"),
+        ) { Text(action) }
     }
 }
 
-/** Room card: tinted with the colours of its lit bulbs, with an inline brightness bar. */
+/**
+ * Room card, Hue-style: filled with the colours of its lit bulbs. Tap to open the room,
+ * drag sideways anywhere on it to dim, flip the switch for on/off. The bar at the bottom shows brightness.
+ */
 @Composable
-private fun RoomCard(room: Room, live: Map<String, LiveLight>, onOpen: () -> Unit) {
+private fun RoomCard(room: Room, live: Map<String, LiveLight>, onOpen: () -> Unit, first: Boolean = false) {
     val s = summarize(room, live)
     val scope = rememberCoroutineScope()
     val colors = animateColors(roomColors(room, live))
-    val base by animateColorAsState(
-        if (s.anyOn) Color(0xFF1C1820) else MaterialTheme.colorScheme.surfaceContainer, label = "base",
+    // Finger position while dragging (NaN when not), so the bar follows the finger exactly.
+    var drag by remember { mutableStateOf(Float.NaN) }
+    val level = if (!drag.isNaN()) drag else if (s.anyOn) briToFraction(s.brightness) else 0f
+    val shown by androidx.compose.animation.core.animateFloatAsState(
+        level, if (drag.isNaN()) androidx.compose.animation.core.spring() else androidx.compose.animation.core.snap(), label = "lvl",
     )
-    val tint = if (s.anyOn) {
-        val cs = colors.map { it.copy(alpha = 0.42f) }
-        Brush.linearGradient(if (cs.size == 1) listOf(cs[0], cs[0].copy(alpha = 0.18f)) else cs)
-    } else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+    val fill = when {
+        !s.anyOn -> Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surfaceContainer))
+        colors.size <= 1 -> (colors.firstOrNull() ?: Amber).let { Brush.horizontalGradient(listOf(it, it.copy(alpha = 0.75f))) }
+        else -> Brush.horizontalGradient(colors)
+    }
+    val ink = if (s.anyOn) Color.White else MaterialTheme.colorScheme.onSurface
+    val sub = if (s.anyOn) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(base)
-            .background(tint)
-            .clickable(onClick = onOpen)
-            .padding(18.dp)
-    ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            room.name, style = MaterialTheme.typography.titleLarge, color = Color.White,
-                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open room",
-                            tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Text(
-                        when {
-                            !s.known && s.connected == 0 -> "${s.total} lights · connecting…"
-                            s.anyOn && s.onCount == s.total -> "All on"
-                            s.anyOn -> "${s.onCount} of ${s.total} on"
-                            else -> "All off"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
-                }
-                Switch(
-                    checked = s.anyOn,
-                    onCheckedChange = { on -> scope.launch { LightController.setPower(room.lights, on) } },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = (colors.firstOrNull() ?: Amber),
-                        checkedThumbColor = Color.White,
-                        checkedBorderColor = Color.Transparent,
-                    ),
+            .then(if (first) Modifier.tourTarget("room_card") else Modifier)
+            .clip(RoundedCornerShape(20.dp))
+            .background(fill)
+            // a soft shade keeps white text readable on bright colours, darker the dimmer the room
+            .background(Color.Black.copy(alpha = if (s.anyOn) 0.18f + (1f - shown) * 0.35f else 0f))
+            .pointerInput(room.id) {
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> drag = (o.x / size.width).coerceIn(0.01f, 1f) },
+                    onHorizontalDrag = { ch, _ ->
+                        ch.consume()
+                        drag = (ch.position.x / size.width).coerceIn(0.01f, 1f)
+                        LightController.brightnessLive(room.id, room.lights, fractionToBri(drag))
+                    },
+                    onDragEnd = { drag = Float.NaN },
+                    onDragCancel = { drag = Float.NaN },
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            PillSlider(
-                value = if (s.anyOn) briToFraction(s.brightness) else 0f,
-                onChange = { LightController.brightnessLive(room.id, room.lights, fractionToBri(it)) },
-                fill = lightsBrush(colors),
-                label = if (s.anyOn) null else "Off",
-                height = 44.dp,
+            .clickable(onClick = onOpen, onClickLabel = "Open ${room.name}")
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 18.dp, bottom = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (s.anyOn) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    androidx.compose.ui.res.painterResource(dev.beam.lights.R.drawable.ic_bulb), null,
+                    tint = ink, modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    room.name, style = MaterialTheme.typography.titleLarge, color = ink,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                Text(
+                    when {
+                        !drag.isNaN() -> "${(drag * 100).toInt().coerceAtLeast(1)}%"
+                        !s.known && s.connected == 0 -> "${s.total} lights · connecting…"
+                        s.anyOn && s.onCount == s.total -> "All on · ${s.brightnessPercent}%"
+                        s.anyOn -> "${s.onCount} of ${s.total} on · ${s.brightnessPercent}%"
+                        else -> "All off"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = sub,
+                )
+            }
+            Switch(
+                checked = s.anyOn,
+                onCheckedChange = { on -> scope.launch { LightController.setPower(room.lights, on) } },
+                modifier = if (first) Modifier.tourTarget("room_switch") else Modifier,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = Color.White,
+                    checkedThumbColor = (colors.firstOrNull() ?: Amber),
+                    checkedBorderColor = Color.Transparent,
+                ),
+            )
+        }
+        // brightness level along the bottom edge
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(if (s.anyOn) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(shown.coerceIn(0f, 1f))
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
             )
         }
     }
@@ -260,15 +334,33 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
 @Composable
 fun RoomEditor(room: Room, data: AppData, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(room.name) }
-    var selected by remember { mutableStateOf(room.lights.toSet()) }
     val isNew = data.room(room.id) == null
+    // A brand-new first room starts with every light ticked: the common case is "all my lights".
+    var selected by remember {
+        mutableStateOf(if (isNew && room.lights.isEmpty() && data.rooms.isEmpty()) data.lights.map { it.address }.toSet() else room.lights.toSet())
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) "New room" else "Edit room") },
         text = {
             Column {
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                if (isNew) {
+                    val taken = data.rooms.map { it.name }.toSet()
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        items(RoomNameIdeas.filter { it !in taken }) { idea ->
+                            androidx.compose.material3.SuggestionChip(
+                                onClick = { name = idea },
+                                label = { Text(idea) },
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
+                Text("Lights in this room", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 data.lights.forEach { l ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -301,3 +393,5 @@ fun RoomEditor(room: Room, data: AppData, onDismiss: () -> Unit) {
         },
     )
 }
+
+private val RoomNameIdeas = listOf("Living room", "Bedroom", "Kitchen", "Office", "Dining room", "Hallway", "Bathroom", "Kids room")

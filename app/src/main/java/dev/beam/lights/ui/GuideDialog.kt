@@ -62,7 +62,7 @@ private val GuidePages = listOf(
         body = "Control your Hue Bluetooth bulbs directly from your phone. No bridge needed.",
         tips = listOf(
             "Use the tabs at the bottom to move between Home, Scenes and Lights",
-            "Tap ⓘ at the top any time for help, FAQ and this guide",
+            "Tap ⓘ at the top for help, or replay the tour from Settings",
         ),
     ),
     GuidePage(
@@ -104,16 +104,18 @@ private val GuidePages = listOf(
         title = "Control from anywhere",
         body = "You can also control your lights without opening Huelight.",
         tips = listOf(
-            "Add Huelight widgets to your home screen",
-            "Set up Quick Settings tiles in Settings (gear icon)",
+            "Add widgets: Room controls, a Scene grid, or a Shortcut button that does what you choose",
+            "Customise what each widget shows in Settings → Widgets",
+            "Set up Quick Settings tiles in the Settings tab",
             "Turn on Live mode in Settings to keep tiles and widgets updated instantly",
+            "Next: a quick tour that points at each button on the real screens",
         ),
     ),
 )
 
 /** First-launch walkthrough of how Beam is laid out. Also opened from the ? button. */
 @Composable
-fun GuideDialog(onDone: () -> Unit) {
+fun GuideDialog(onDone: () -> Unit, onStartTour: () -> Unit = onDone) {
     val pager = rememberPagerState { GuidePages.size }
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == GuidePages.lastIndex
@@ -163,7 +165,10 @@ fun GuideDialog(onDone: () -> Unit) {
                         )
                     }
                 }
-                if (pager.currentPage > 0) {
+                if (last) {
+                    TextButton(onClick = onDone) { Text("Not now") }
+                    Spacer(Modifier.width(4.dp))
+                } else if (pager.currentPage > 0) {
                     TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
                         Text("Back")
                     }
@@ -171,9 +176,9 @@ fun GuideDialog(onDone: () -> Unit) {
                 }
                 Button(
                     onClick = {
-                        if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                        if (last) onStartTour() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     },
-                ) { Text(if (last) "Get started" else "Next") }
+                ) { Text(if (last) "Show me around" else "Next") }
             }
         }
     }

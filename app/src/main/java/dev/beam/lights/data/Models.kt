@@ -57,8 +57,9 @@ data class AppData(
     val tiles: Map<Int, TileTarget> = emptyMap(),
     val liveMode: Boolean = false,
     val effects: EffectPrefs = EffectPrefs(),
-    /** True once the first-launch "how to use Beam" guide has been dismissed. */
+    /** True once the first-launch "how to use Huelight" guide has been dismissed. */
     val seenGuide: Boolean = false,
+    val widgets: WidgetPrefs = WidgetPrefs(),
 ) {
     fun room(id: String?) = rooms.firstOrNull { it.id == id }
     fun scene(id: String?) = scenes.firstOrNull { it.id == id }
@@ -72,4 +73,24 @@ data class EffectPrefs(
     val speed: Float = 1f,
     val brightness: Int = 200,
     val palette: List<Int> = listOf(0xFFFF2D55.toInt(), 0xFFFF9500.toInt(), 0xFF5856D6.toInt(), 0xFF00C7BE.toInt()),
+)
+
+/** What tapping the room name on a Room widget does. */
+@Serializable
+enum class NameTap(val label: String) { REFRESH("Refresh status"), OPEN_ROOM("Open the room"), OPEN_APP("Open Huelight") }
+
+/** How the widgets look and behave. Set in Settings → Widgets. */
+@Serializable
+data class WidgetPrefs(
+    val showBrightness: Boolean = true,
+    val showColours: Boolean = true,
+    val showWarmth: Boolean = true,
+    val showScenes: Boolean = true,
+    /** Tint the widget with the room's light colour while it's on. */
+    val tintWithLight: Boolean = true,
+    /** See-through background instead of a solid card. */
+    val transparent: Boolean = false,
+    val nameTap: NameTap = NameTap.REFRESH,
+    /** Scenes shown on the Scene grid widget, in order. Empty = all scenes. */
+    val sceneIds: List<String> = emptyList(),
 )

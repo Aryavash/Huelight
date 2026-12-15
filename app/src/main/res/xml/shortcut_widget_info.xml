@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="dev.beam.lights.widget.ShortcutWidgetConfigActivity"
+    android:description="@string/widget_shortcut_desc"
+    android:initialKeyguardLayout="@layout/glance_default_loading_layout"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="60dp"
+    android:minHeight="60dp"
+    android:minResizeWidth="50dp"
+    android:minResizeHeight="50dp"
+    android:previewLayout="@layout/shortcut_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen|keyguard"
+    android:widgetFeatures="reconfigurable" />

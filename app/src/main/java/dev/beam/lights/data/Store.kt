@@ -98,6 +98,8 @@ object Store {
 
     fun setSeenGuide(seen: Boolean) = update { it.copy(seenGuide = seen) }
 
+    fun setWidgets(f: (WidgetPrefs) -> WidgetPrefs) = update { it.copy(widgets = f(it.widgets)) }
+
     fun setEffects(f: (EffectPrefs) -> EffectPrefs) = update { it.copy(effects = f(it.effects)) }
 
     /** Adds lights to a room (no duplicates). */

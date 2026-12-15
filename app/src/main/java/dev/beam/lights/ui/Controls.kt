@@ -39,28 +39,27 @@ val Amber = Color(0xFFFFB547)
 @Composable
 fun BeamTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        // Deep, slightly warm plum-black (in the spirit of Hue Essentials' #191119 splash) with
-        // tonal surface steps, so cards read as layers instead of flat grey boxes.
+        // Hue-style: true black, neutral greys, white controls. Colour comes from the lights themselves.
         colorScheme = darkColorScheme(
-            primary = Amber,
-            onPrimary = Color(0xFF2A1A00),
-            primaryContainer = Color(0xFF3D2C12),
-            onPrimaryContainer = Color(0xFFFFDDB0),
+            primary = Color(0xFFF5F5F7),
+            onPrimary = Color(0xFF000000),
+            primaryContainer = Color(0xFF2C2C2E),
+            onPrimaryContainer = Color(0xFFFFFFFF),
             secondary = Color(0xFFE8C08A),
-            secondaryContainer = Color(0xFF2E2433),
-            onSecondaryContainer = Color(0xFFF1E4F0),
-            background = Color(0xFF110E12),
-            onBackground = Color(0xFFF3EEF3),
-            surface = Color(0xFF110E12),
-            onSurface = Color(0xFFF3EEF3),
-            onSurfaceVariant = Color(0xFFB3A9B4),
-            surfaceContainerLowest = Color(0xFF0C0A0D),
-            surfaceContainerLow = Color(0xFF161218),
-            surfaceContainer = Color(0xFF1C171E),
-            surfaceContainerHigh = Color(0xFF241F27),
-            surfaceContainerHighest = Color(0xFF2D2730),
-            outline = Color(0xFF6E6470),
-            outlineVariant = Color(0xFF3A333D),
+            secondaryContainer = Color(0xFF2C2C2E),
+            onSecondaryContainer = Color(0xFFFFFFFF),
+            background = Color(0xFF000000),
+            onBackground = Color(0xFFFFFFFF),
+            surface = Color(0xFF000000),
+            onSurface = Color(0xFFFFFFFF),
+            onSurfaceVariant = Color(0xFFA1A1A6),
+            surfaceContainerLowest = Color(0xFF000000),
+            surfaceContainerLow = Color(0xFF111113),
+            surfaceContainer = Color(0xFF1C1C1E),
+            surfaceContainerHigh = Color(0xFF2C2C2E),
+            surfaceContainerHighest = Color(0xFF3A3A3C),
+            outline = Color(0xFF6E6E73),
+            outlineVariant = Color(0xFF38383A),
         ),
         typography = BeamTypography,
         shapes = androidx.compose.material3.Shapes(

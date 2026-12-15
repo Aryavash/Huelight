@@ -50,6 +50,7 @@ object WidgetSync {
         val t0 = dev.beam.lights.ble.Perf.now()
         runCatching { RoomWidget().updateAll(context) }
         runCatching { SceneGridWidget().updateAll(context) }
+        runCatching { dev.beam.lights.widget.ShortcutWidget().updateAll(context) }
         BeamTiles.requestAll(context)
         dev.beam.lights.ble.Perf.log("widgets redrawn", t0)
         dev.beam.lights.wear.WearSync.publish(context)

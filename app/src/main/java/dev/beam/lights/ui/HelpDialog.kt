@@ -48,6 +48,10 @@ private val Faq = listOf(
     "Why are widgets or tiles slow or showing old state?" to
         "Huelight disconnects from bulbs when it's closed, to save battery. Turn on Live mode in Settings to stay " +
         "connected, so widgets and Quick Settings tiles update and respond instantly.",
+    "How do I add a widget?" to
+        "Long-press an empty spot on your home screen, tap Widgets and find Huelight. Room controls handles one room, " +
+        "Scene grid shows your scenes, and Shortcut is a single button that does what you choose. Change what they " +
+        "show in Settings → Widgets; long-press a widget to change its room or action.",
     "How do I remove a bulb completely?" to
         "Tap ⋮ next to the light and choose Remove. To unpair it fully, also forget it in Android's Bluetooth settings.",
     "Do I need a Hue bridge?" to
@@ -56,7 +60,7 @@ private val Faq = listOf(
 
 /** Help & FAQ: short answers to the questions people ask most, tap a question to expand it. */
 @Composable
-fun HelpDialog(onDismiss: () -> Unit, onShowGuide: () -> Unit) {
+fun HelpDialog(onDismiss: () -> Unit, onShowGuide: () -> Unit, onStartTour: () -> Unit = onShowGuide) {
     var open by remember { mutableIntStateOf(-1) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -97,6 +101,6 @@ fun HelpDialog(onDismiss: () -> Unit, onShowGuide: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = { TextButton(onClick = onShowGuide) { Text("Show guide") } },
+        dismissButton = { TextButton(onClick = onStartTour) { Text("Take the tour") } },
     )
 }

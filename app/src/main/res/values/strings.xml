@@ -4,6 +4,8 @@
     <string name="widget_room_desc">On/off, brightness and warmth bars, and scenes for one room</string>
     <string name="widget_scenes">Scene grid</string>
     <string name="widget_scenes_desc">One-tap grid of all your scenes</string>
+    <string name="widget_shortcut">Shortcut</string>
+    <string name="widget_shortcut_desc">One button that does what you choose: a room on/off, a scene, an effect, or all lights off</string>
     <string name="tile_1">Huelight 1</string>
     <string name="tile_2">Huelight 2</string>
     <string name="tile_3">Huelight 3</string>

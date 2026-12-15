@@ -48,8 +48,11 @@ class SceneGridWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            val data by Store.data.collectAsState()
-            Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(WidgetBg).padding(8.dp)) {
+            val all by Store.data.collectAsState()
+            // Only the scenes picked in Settings → Widgets (all of them if none were picked), in that order.
+            val picked = all.widgets.sceneIds.mapNotNull { all.scene(it) }
+            val data = if (picked.isEmpty()) all else all.copy(scenes = picked)
+            Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(widgetBase(all.widgets.transparent)).padding(8.dp)) {
                 Text(
                     "Scenes",
                     modifier = GlanceModifier.padding(start = 6.dp, bottom = 4.dp).clickable(actionStartActivity<MainActivity>()),

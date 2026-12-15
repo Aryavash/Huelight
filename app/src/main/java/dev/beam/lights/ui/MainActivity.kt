@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         val openSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
+        openRoomRequest.value = intent?.getStringExtra(EXTRA_OPEN_ROOM)
         setContent {
             BeamTheme {
                 // Surface gives every screen the theme background and light text colour.
@@ -89,6 +91,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(EXTRA_OPEN_ROOM)?.let { openRoomRequest.value = it }
     }
 
     override fun onStart() {
@@ -109,8 +116,12 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "open_settings"
+        const val EXTRA_OPEN_ROOM = "open_room"
     }
 }
+
+/** A room a widget asked to open (consumed by the UI). */
+internal val openRoomRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
 fun hasBluetoothPermission(context: Context) = listOf(
     Manifest.permission.BLUETOOTH_SCAN,
@@ -118,7 +129,7 @@ fun hasBluetoothPermission(context: Context) = listOf(
 ).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
 private enum class Tab(val label: String, val title: String) {
-    ROOMS("Home", "Home"), SCENES("Scenes", "Scenes"), LIGHTS("Lights", "Lights")
+    ROOMS("Home", "Home"), SCENES("Scenes", "Scenes"), LIGHTS("Lights", "Lights"), SETTINGS("Settings", "Settings")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,9 +145,15 @@ private fun BeamRoot(openSettings: Boolean) {
         if (granted) LightController.refreshAsync(Store.data.value.lights.map { l -> l.address })
     }
 
-    // First launch (or first launch after updating): walk through how Beam is laid out.
+    // The interactive tour waits until the main screen is actually showing (after Bluetooth permission).
+    var tourPending by rememberSaveable { mutableStateOf(false) }
+
+    // First launch (or first launch after updating): a short intro, then the interactive tour.
     val showGuide = guide || !data.seenGuide
-    if (showGuide) GuideDialog(onDone = { guide = false; Store.setSeenGuide(true) })
+    if (showGuide) GuideDialog(
+        onDone = { guide = false; Store.setSeenGuide(true) },
+        onStartTour = { guide = false; Store.setSeenGuide(true); tourPending = true },
+    )
 
     if (!granted) {
         PermissionScreen {
@@ -150,11 +167,32 @@ private fun BeamRoot(openSettings: Boolean) {
         return
     }
 
-    var tab by rememberSaveable { mutableStateOf(Tab.ROOMS) }
-    var settings by rememberSaveable { mutableStateOf(openSettings) }
+    var tab by rememberSaveable { mutableStateOf(if (openSettings) Tab.SETTINGS else Tab.ROOMS) }
     var openRoom by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val live by LightController.liveUi.collectAsState()
+
+    val roomRequest by openRoomRequest.collectAsState()
+    LaunchedEffect(roomRequest) {
+        roomRequest?.let { id -> if (data.room(id) != null) { tab = Tab.ROOMS; openRoom = id }; openRoomRequest.value = null }
+    }
+
+    fun startTour() {
+        adding = false; help = false
+        Tour.start(buildTour(data.lights.isNotEmpty(), data.rooms.isNotEmpty(), data.scenes.isNotEmpty()))
+    }
+    LaunchedEffect(tourPending) { if (tourPending) { tourPending = false; startTour() } }
+
+    // The tour drives navigation: it opens the first room for the in-room steps and comes back out after.
+    val tourStep = Tour.current
+    LaunchedEffect(tourStep) {
+        when (tourStep?.screen) {
+            null -> {}
+            TourScreen.ROOM -> { tab = Tab.ROOMS; openRoom = data.rooms.firstOrNull()?.id }
+            TourScreen.SETTINGS -> { openRoom = null; tab = Tab.SETTINGS }
+            else -> { openRoom = null; tab = Tab.ROOMS }
+        }
+    }
 
     // Room detail slides over the tabs; back slides it away again.
     AnimatedContent(
@@ -188,11 +226,12 @@ private fun BeamRoot(openSettings: Boolean) {
                         }
                     },
                     actions = {
-                        IconButton(onClick = { help = true }) {
+                        IconButton(onClick = { help = true }, modifier = Modifier.tourTarget("help_button")) {
                             Icon(Icons.Outlined.Info, "Help and how to use Huelight")
                         }
-                        IconButton(onClick = { adding = true }) { Icon(Icons.Default.Add, "Add lights") }
-                        IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Settings, "Settings") }
+                        IconButton(onClick = { adding = true }, modifier = Modifier.tourTarget("add_button")) {
+                            Icon(Icons.Default.Add, "Add lights")
+                        }
                     },
                 )
             },
@@ -204,6 +243,12 @@ private fun BeamRoot(openSettings: Boolean) {
                     Tab.entries.forEach { t ->
                         val selected = tab == t
                         NavigationBarItem(
+                            modifier = Modifier.tourTarget(
+                                when (t) {
+                                    Tab.ROOMS -> "tab_home"; Tab.SCENES -> "tab_scenes"
+                                    Tab.LIGHTS -> "tab_lights"; Tab.SETTINGS -> "tab_settings"
+                                }
+                            ),
                             selected = selected,
                             onClick = { tab = t },
                             icon = {
@@ -211,6 +256,7 @@ private fun BeamRoot(openSettings: Boolean) {
                                     Tab.ROOMS -> Icon(if (selected) Icons.Filled.Home else Icons.Outlined.Home, null)
                                     Tab.SCENES -> Icon(if (selected) Icons.Filled.Star else Icons.Outlined.Star, null)
                                     Tab.LIGHTS -> Icon(painterResource(R.drawable.ic_bulb), null)
+                                    Tab.SETTINGS -> Icon(if (selected) Icons.Filled.Settings else Icons.Outlined.Settings, null)
                                 }
                             },
                             label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
@@ -232,15 +278,26 @@ private fun BeamRoot(openSettings: Boolean) {
                         Tab.ROOMS -> RoomsScreen(onGoToLights = { adding = true }, onOpenRoom = { openRoom = it })
                         Tab.SCENES -> ScenesScreen()
                         Tab.LIGHTS -> LightsScreen()
+                        Tab.SETTINGS -> SettingsScreen(
+                            onTour = { startTour() },
+                            onGuide = { guide = true },
+                            onHelp = { help = true },
+                        )
                     }
                 }
             }
         }
     }
 
-    if (settings) SettingsDialog(onDismiss = { settings = false }, onShowHelp = { settings = false; help = true })
-    if (help) HelpDialog(onDismiss = { help = false }, onShowGuide = { help = false; guide = true })
+    if (help) HelpDialog(
+        onDismiss = { help = false },
+        onShowGuide = { help = false; guide = true },
+        onStartTour = { help = false; startTour() },
+    )
     if (adding) AddLightsSheet(onDismiss = { adding = false })
+
+    // Drawn last, on top of everything in this window.
+    TourOverlay()
 }
 
 /** One line under the big title that says what's going on right now. */
@@ -254,6 +311,7 @@ private fun headerSubtitle(tab: Tab, data: dev.beam.lights.data.AppData, live: M
                 if (on == 0) "All lights are off" else "${plural(on, "light")} on"
             }
         }
+        Tab.SETTINGS -> "Tour, connection and tiles"
         Tab.SCENES -> if (data.scenes.isEmpty()) "Save a look to reuse it" else plural(data.scenes.size, "scene")
         Tab.LIGHTS -> {
             val c = data.lights.count { live[it.address]?.conn == dev.beam.lights.ble.ConnState.CONNECTED }

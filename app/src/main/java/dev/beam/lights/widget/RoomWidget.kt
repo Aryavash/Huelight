@@ -55,6 +55,8 @@ import dev.beam.lights.ble.summarize
 import dev.beam.lights.data.AppData
 import dev.beam.lights.data.Room
 import dev.beam.lights.data.Store
+import dev.beam.lights.data.NameTap
+import dev.beam.lights.data.WidgetPrefs
 import dev.beam.lights.ui.MainActivity
 import kotlin.math.abs
 
@@ -104,8 +106,11 @@ class RoomWidgetReceiver : GlanceAppWidgetReceiver() {
 @Composable
 private fun RoomContent(room: Room?, data: AppData, live: Map<String, LiveLight>) {
     val height = LocalSize.current.height
-    // Tint the background with the room's light colour while it's on.
-    val bg = room?.let { summarize(it, live) }?.takeIf { it.anyOn }?.let { blend(WidgetBg, Color(it.color), 0.22f) } ?: WidgetBg
+    val wp = data.widgets
+    val base = widgetBase(wp.transparent)
+    // Tint the background with the room's light colour while it's on (if the user wants that).
+    val bg = room?.takeIf { wp.tintWithLight }?.let { summarize(it, live) }?.takeIf { it.anyOn }
+        ?.let { blend(base, Color(it.color), 0.22f) } ?: base
     Column(
         modifier = GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(bg).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -128,42 +133,51 @@ private fun RoomContent(room: Room?, data: AppData, live: Map<String, LiveLight>
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     PowerButton(room, s, 38.dp)
                     Spacer(GlanceModifier.width(8.dp))
-                    Box(GlanceModifier.defaultWeight()) { BrightnessBar(room, s) }
-                    Spacer(GlanceModifier.width(6.dp))
-                    val n = if (width < 250.dp) 2 else 4
-                    Box(GlanceModifier.width((n * 30).dp)) { ColourOrWarmth(room, s, n) }
+                    if (wp.showBrightness) Box(GlanceModifier.defaultWeight()) { BrightnessBar(room, s) }
+                    else NameOnly(room, s, wp, GlanceModifier.defaultWeight())
+                    if (showsSwatches(s, wp)) {
+                        Spacer(GlanceModifier.width(6.dp))
+                        val n = if (width < 250.dp) 2 else 4
+                        Box(GlanceModifier.width((n * 30).dp)) { ColourOrWarmth(room, s, n, wp) }
+                    }
                 }
                 return@Column
             }
 
-            Header(room, s)
+            Header(room, s, wp)
             var used = 44.dp
             if (height < 118.dp) {
                 // 2 rows: header, then [brightness | colours]
                 Spacer(GlanceModifier.height(8.dp))
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(GlanceModifier.defaultWeight()) { BrightnessBar(room, s) }
-                    Spacer(GlanceModifier.width(8.dp))
-                    val n = if (width < 250.dp) 3 else 5
-                    Box(GlanceModifier.width((n * 30).dp)) { ColourOrWarmth(room, s, n) }
+                    if (wp.showBrightness) Box(GlanceModifier.defaultWeight()) { BrightnessBar(room, s) }
+                    if (showsSwatches(s, wp)) {
+                        if (wp.showBrightness) Spacer(GlanceModifier.width(8.dp))
+                        val n = if (width < 250.dp) 3 else 5
+                        Box(if (wp.showBrightness) GlanceModifier.width((n * 30).dp) else GlanceModifier.defaultWeight()) {
+                            ColourOrWarmth(room, s, n, wp)
+                        }
+                    }
                 }
                 return@Column
             }
 
-            Spacer(GlanceModifier.height(10.dp))
-            BrightnessBar(room, s)
-            used += 40.dp
-            if (s.hasColor) {
+            if (wp.showBrightness) {
+                Spacer(GlanceModifier.height(10.dp))
+                BrightnessBar(room, s)
+                used += 40.dp
+            }
+            if (s.hasColor && wp.showColours) {
                 Spacer(GlanceModifier.height(8.dp))
                 ColorBar(room, ((width.value - 24f) / 34f).toInt())
                 used += 34.dp
             }
-            if (s.hasTemp && height >= used + 32.dp) {
+            if (s.hasTemp && wp.showWarmth && height >= used + 32.dp) {
                 Spacer(GlanceModifier.height(8.dp))
                 WarmthBar(room, s)
                 used += 32.dp
             }
-            if (scenes.isNotEmpty() && height >= used + 42.dp) {
+            if (scenes.isNotEmpty() && wp.showScenes && height >= used + 42.dp) {
                 Spacer(GlanceModifier.height(10.dp))
                 SceneRow(scenes.map { it.id to it.name }, scenes.map { sceneColor(it) })
             }
@@ -172,10 +186,28 @@ private fun RoomContent(room: Room?, data: AppData, live: Map<String, LiveLight>
 }
 
 @Composable
-private fun Header(room: Room, s: RoomSummary) {
-    val roomParam = actionParametersOf(WidgetKeys.room to room.id)
+private fun Header(room: Room, s: RoomSummary, wp: WidgetPrefs) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(GlanceModifier.defaultWeight().clickable(actionRunCallback<RefreshRoomAction>(roomParam))) {
+        NameOnly(room, s, wp, GlanceModifier.defaultWeight())
+        PowerButton(room, s, 42.dp)
+    }
+}
+
+/** Room name and status; tapping it does whatever the user chose in Settings → Widgets. */
+@Composable
+private fun NameOnly(room: Room, s: RoomSummary, wp: WidgetPrefs, modifier: GlanceModifier) {
+    val context = androidx.glance.LocalContext.current
+    val tap = when (wp.nameTap) {
+        NameTap.REFRESH -> actionRunCallback<RefreshRoomAction>(actionParametersOf(WidgetKeys.room to room.id))
+        NameTap.OPEN_APP -> actionStartActivity<MainActivity>()
+        NameTap.OPEN_ROOM -> androidx.glance.appwidget.action.actionStartActivity(
+            android.content.Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_ROOM, room.id)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        )
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.defaultWeight().clickable(tap)) {
             Text(
                 room.name,
                 maxLines = 1,
@@ -183,7 +215,8 @@ private fun Header(room: Room, s: RoomSummary) {
             )
             Text(
                 when {
-                    !s.known -> "Tap to refresh"
+                    !s.known && wp.nameTap == NameTap.REFRESH -> "Tap to refresh"
+                    !s.known -> "Connecting…"
                     s.anyOn -> "${s.brightnessPercent}%" + if (s.onCount < s.total) " · ${s.onCount}/${s.total} on" else ""
                     else -> "Off"
                 },
@@ -191,7 +224,6 @@ private fun Header(room: Room, s: RoomSummary) {
                 style = TextStyle(color = ColorProvider(WidgetDim), fontSize = 12.sp),
             )
         }
-        PowerButton(room, s, 42.dp)
     }
 }
 
@@ -216,9 +248,15 @@ private fun PowerButton(room: Room, s: RoomSummary, size: androidx.compose.ui.un
 
 /** Colour swatches for colour bulbs; warm→cool swatches for white-only rooms. */
 @Composable
-private fun ColourOrWarmth(room: Room, s: RoomSummary, count: Int) {
-    if (s.hasColor) ColorBar(room, count) else WarmthBar(room, s, count)
+private fun ColourOrWarmth(room: Room, s: RoomSummary, count: Int, wp: WidgetPrefs) {
+    if (s.hasColor && wp.showColours) ColorBar(room, count) else WarmthBar(room, s, count)
 }
+
+private fun showsSwatches(s: RoomSummary, wp: WidgetPrefs) =
+    (s.hasColor && wp.showColours) || (s.hasTemp && wp.showWarmth)
+
+/** Solid card, or a light see-through glass when the user picked "Transparent". */
+internal fun widgetBase(transparent: Boolean) = if (transparent) Color(0x33FFFFFF) else WidgetBg
 
 /** Ten tappable segments: tap one to jump to that brightness; filled ones show the current level. */
 @Composable

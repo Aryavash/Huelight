@@ -146,7 +146,12 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             Switch(
                 checked = s.anyOn,
                 onCheckedChange = { on -> scope.launch { LightController.setPower(room.lights, on) } },
-                colors = SwitchDefaults.colors(checkedTrackColor = colors.firstOrNull() ?: Amber, checkedThumbColor = Color.White),
+                modifier = Modifier.tourTarget("room_power"),
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = Color.White,
+                    checkedThumbColor = colors.firstOrNull() ?: Amber,
+                    checkedBorderColor = Color.Transparent,
+                ),
             )
         }
 
@@ -157,13 +162,14 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             fill = lightsBrush(colors),
             label = if (s.anyOn) null else "Off",
             height = 56.dp,
+            modifier = Modifier.tourTarget("room_slider"),
         )
 
         // Scenes live right here, always visible: first tile saves the current look.
         Spacer(Modifier.height(22.dp))
         SectionLabel("Scenes")
         Spacer(Modifier.height(6.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.tourTarget("room_scenes")) {
             item {
                 Box(
                     Modifier
@@ -191,7 +197,7 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        PillTabs(Tabs, tab, { tab = it }, accent = colors.firstOrNull() ?: Amber)
+        PillTabs(Tabs, tab, { tab = it }, accent = colors.firstOrNull() ?: Amber, modifier = Modifier.tourTarget("room_tabs"))
         Spacer(Modifier.height(12.dp))
 
         if (room.lights.size > 1 && tab != 2) {
@@ -217,6 +223,7 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 10.dp)
+                        .tourTarget("room_wheel")
                         .clip(RoundedCornerShape(32.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(18.dp),
@@ -260,6 +267,7 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 10.dp)
+                        .tourTarget("room_wheel")
                         .clip(RoundedCornerShape(32.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(18.dp),
@@ -304,7 +312,7 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.tourTarget("room_lights")) {
             room.lights.forEach { a ->
                 LightTile(
                     address = a,

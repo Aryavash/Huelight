@@ -39,6 +39,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widget.ShortcutWidgetConfigActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Widgets -->
         <receiver
             android:name=".widget.RoomWidgetReceiver"
@@ -62,6 +70,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/scene_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ShortcutWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_shortcut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_info" />
         </receiver>
 
         <!-- Quick Settings tiles: each can be assigned a room or a scene -->
