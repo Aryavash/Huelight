@@ -1,10 +1,20 @@
 <resources>
-    <string name="app_name">Beam</string>
+    <string name="app_name">Huelight</string>
     <string name="widget_room">Room controls</string>
     <string name="widget_room_desc">On/off, brightness and warmth bars, and scenes for one room</string>
     <string name="widget_scenes">Scene grid</string>
     <string name="widget_scenes_desc">One-tap grid of all your scenes</string>
-    <string name="tile_1">Beam 1</string>
-    <string name="tile_2">Beam 2</string>
-    <string name="tile_3">Beam 3</string>
+    <string name="tile_1">Huelight 1</string>
+    <string name="tile_2">Huelight 2</string>
+    <string name="tile_3">Huelight 3</string>
+    <!-- Sample content shown only in widget picker previews -->
+    <string name="preview_room_name">Living room</string>
+    <string name="preview_brightness">60%</string>
+    <string name="preview_scenes">Scenes</string>
+    <string name="preview_scene_relax">Relax</string>
+    <string name="preview_scene_focus">Focus</string>
+    <string name="preview_scene_movie">Movie</string>
+    <string name="preview_scene_evening">Evening</string>
+    <string name="preview_scene_bright">Bright</string>
+    <string name="preview_scene_night">Night</string>
 </resources>

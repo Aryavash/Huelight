@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -62,13 +63,21 @@ import kotlinx.coroutines.launch
 fun roomColors(room: Room, live: Map<String, LiveLight>): List<Color> =
     room.lights.mapNotNull { a -> live[a]?.state?.takeIf { it.on }?.let { displayColor(it).asColor() } }
 
+/** Each colour fades to its new value instead of jumping (bulbs fade too, so the app should match). */
+@Composable
+fun animateColors(colors: List<Color>): List<Color> = colors.mapIndexed { i, c ->
+    androidx.compose.runtime.key(i) {
+        androidx.compose.animation.animateColorAsState(c, androidx.compose.animation.core.tween(350), label = "c").value
+    }
+}
+
 fun briToFraction(bri: Int) = ((bri - 1) / 253f).coerceIn(0f, 1f)
 fun fractionToBri(f: Float) = (f * 253f + 1f).toInt().coerceIn(1, 254)
 
 @Composable
 fun RoomsScreen(onGoToLights: () -> Unit, onOpenRoom: (String) -> Unit) {
     val data by Store.data.collectAsState()
-    val live by LightController.live.collectAsState()
+    val live by LightController.liveUi.collectAsState()
     var editing by remember { mutableStateOf<Room?>(null) }
 
     Box(Modifier.fillMaxSize()) {
@@ -87,6 +96,18 @@ fun RoomsScreen(onGoToLights: () -> Unit, onOpenRoom: (String) -> Unit) {
                     }
                 }
             }
+            if (data.scenes.isNotEmpty() && data.rooms.isNotEmpty()) {
+                item {
+                    SectionLabel("Quick scenes")
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        items(data.scenes.take(12), key = { it.id }) { SceneChip(it) }
+                    }
+                }
+            }
+            if (data.rooms.isNotEmpty()) item { SectionLabel("Rooms") }
             items(data.rooms, key = { it.id }) { room ->
                 RoomCard(room, live, onOpen = { onOpenRoom(room.id) })
             }
@@ -105,13 +126,33 @@ fun RoomsScreen(onGoToLights: () -> Unit, onOpenRoom: (String) -> Unit) {
 }
 
 @Composable
-fun EmptyHint(title: String, body: String, action: String, onAction: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(20.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body, Modifier.padding(top = 4.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onAction) { Text(action) }
+fun EmptyHint(title: String, body: String, action: String?, onAction: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(Brush.verticalGradient(listOf(Amber.copy(alpha = 0.10f), Color.Transparent)))
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(Amber.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(androidx.compose.ui.res.painterResource(dev.beam.lights.R.drawable.ic_bulb), null, tint = Amber)
         }
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(
+            body,
+            Modifier.padding(top = 6.dp, bottom = if (action != null) 20.dp else 0.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (action != null) androidx.compose.material3.FilledTonalButton(onClick = onAction) { Text(action) }
     }
 }
 
@@ -120,7 +161,7 @@ fun EmptyHint(title: String, body: String, action: String, onAction: () -> Unit)
 private fun RoomCard(room: Room, live: Map<String, LiveLight>, onOpen: () -> Unit) {
     val s = summarize(room, live)
     val scope = rememberCoroutineScope()
-    val colors = roomColors(room, live)
+    val colors = animateColors(roomColors(room, live))
     val base by animateColorAsState(
         if (s.anyOn) Color(0xFF1C1820) else MaterialTheme.colorScheme.surfaceContainer, label = "base",
     )
@@ -141,7 +182,17 @@ private fun RoomCard(room: Room, live: Map<String, LiveLight>, onOpen: () -> Uni
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(room.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            room.name, style = MaterialTheme.typography.titleLarge, color = Color.White,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open room",
+                            tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(22.dp),
+                        )
+                    }
                     Text(
                         when {
                             !s.known && s.connected == 0 -> "${s.total} lights · connecting…"
@@ -178,14 +229,20 @@ private fun RoomCard(room: Room, live: Map<String, LiveLight>, onOpen: () -> Uni
 @Composable
 fun SceneChip(scene: Scene) {
     val scope = rememberCoroutineScope()
-    AssistChip(
-        onClick = { scope.launch { LightController.applyScene(scene) } },
-        label = { Text(scene.name) },
-        leadingIcon = {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(sceneColor(scene).asColor()))
-        },
-        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    )
+    val c = sceneColor(scene).asColor()
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(Brush.horizontalGradient(listOf(c.copy(alpha = 0.28f), Color.Transparent)))
+            .clickable { scope.launch { LightController.applyScene(scene) } }
+            .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color.White, c), radius = 30f)))
+        Spacer(Modifier.size(8.dp))
+        Text(scene.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
 }
 
 @Composable

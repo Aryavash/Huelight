@@ -166,12 +166,12 @@ class BeamTileService : TileService() {
 
             if (room == null) {
                 column.addContent(
-                    Text.Builder(context, "Beam")
+                    Text.Builder(context, "Huelight")
                         .setTypography(Typography.TYPOGRAPHY_TITLE3).setColor(argb(AMBER)).build()
                 )
                 column.addContent(vSpace(6f))
                 column.addContent(
-                    Text.Builder(context, "Open Beam on your phone to sync rooms")
+                    Text.Builder(context, "Open Huelight on your phone to sync rooms")
                         .setTypography(Typography.TYPOGRAPHY_CAPTION2)
                         .setColor(argb(0xFFCCCCCC.toInt()))
                         .setMaxLines(3)

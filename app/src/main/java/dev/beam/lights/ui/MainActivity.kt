@@ -14,9 +14,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Star
+import dev.beam.lights.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -29,6 +55,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +75,20 @@ import dev.beam.lights.service.LiveService
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Beam is always dark, so always use light status/nav bar icons (even when the phone is in light mode).
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         val openSettings = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true
-        setContent { BeamTheme { BeamRoot(openSettings) } }
+        setContent {
+            BeamTheme {
+                // Surface gives every screen the theme background and light text colour.
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    BeamRoot(openSettings)
+                }
+            }
+        }
     }
 
     override fun onStart() {
@@ -78,38 +117,35 @@ fun hasBluetoothPermission(context: Context) = listOf(
     Manifest.permission.BLUETOOTH_CONNECT,
 ).all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
-private enum class Tab(val label: String) { ROOMS("Rooms"), SCENES("Scenes"), LIGHTS("Lights") }
+private enum class Tab(val label: String, val title: String) {
+    ROOMS("Home", "Home"), SCENES("Scenes", "Scenes"), LIGHTS("Lights", "Lights")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BeamRoot(openSettings: Boolean) {
     val context = LocalContext.current
+    val data by Store.data.collectAsState()
     var granted by rememberSaveable { mutableStateOf(hasBluetoothPermission(context)) }
+    var guide by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = hasBluetoothPermission(context)
         if (granted) LightController.refreshAsync(Store.data.value.lights.map { l -> l.address })
     }
 
+    // First launch (or first launch after updating): walk through how Beam is laid out.
+    val showGuide = guide || !data.seenGuide
+    if (showGuide) GuideDialog(onDone = { guide = false; Store.setSeenGuide(true) })
+
     if (!granted) {
-        Column(
-            Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Beam talks to your Hue bulbs over Bluetooth", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Text(
-                "Allow Nearby devices so it can find and control them.",
-                modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = {
-                val perms = buildList {
-                    add(Manifest.permission.BLUETOOTH_SCAN)
-                    add(Manifest.permission.BLUETOOTH_CONNECT)
-                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                launcher.launch(perms.toTypedArray())
-            }) { Text("Allow") }
+        PermissionScreen {
+            val perms = buildList {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            launcher.launch(perms.toTypedArray())
         }
         return
     }
@@ -117,62 +153,140 @@ private fun BeamRoot(openSettings: Boolean) {
     var tab by rememberSaveable { mutableStateOf(Tab.ROOMS) }
     var settings by rememberSaveable { mutableStateOf(openSettings) }
     var openRoom by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val live by LightController.liveUi.collectAsState()
 
-    openRoom?.let { id ->
-        RoomDetailScreen(id, onBack = { openRoom = null })
-        if (settings) SettingsDialog(onDismiss = { settings = false })
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when (tab) {
-                            Tab.ROOMS -> "Home"
-                            Tab.SCENES -> "Scenes"
-                            Tab.LIGHTS -> "Lights"
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    )
-                },
-                actions = {
-                    IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, "Settings") }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = {
-                            Icon(
-                                when (t) {
-                                    Tab.ROOMS -> Icons.Default.Home
-                                    Tab.SCENES -> Icons.Default.Star
-                                    Tab.LIGHTS -> Icons.AutoMirrored.Filled.List
-                                },
-                                null,
-                            )
-                        },
-                        label = { Text(t.label) },
-                    )
-                }
+    // Room detail slides over the tabs; back slides it away again.
+    AnimatedContent(
+        targetState = openRoom,
+        transitionSpec = {
+            if (targetState != null) {
+                (slideInHorizontally(tween(320)) { it / 4 } + fadeIn(tween(240))) togetherWith fadeOut(tween(180))
+            } else {
+                fadeIn(tween(240)) togetherWith (slideOutHorizontally(tween(280)) { it / 4 } + fadeOut(tween(200)))
             }
         },
-    ) { padding ->
-        Column(Modifier.padding(padding)) {
-            when (tab) {
-                Tab.ROOMS -> RoomsScreen(onGoToLights = { tab = Tab.LIGHTS }, onOpenRoom = { openRoom = it })
-                Tab.SCENES -> ScenesScreen()
-                Tab.LIGHTS -> LightsScreen()
+        label = "room",
+    ) { roomId ->
+        if (roomId != null) {
+            RoomDetailScreen(roomId, onBack = { openRoom = null })
+            return@AnimatedContent
+        }
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    title = {
+                        Column(Modifier.padding(start = 4.dp)) {
+                            Text(tab.title, style = MaterialTheme.typography.headlineMedium)
+                            Text(
+                                headerSubtitle(tab, data, live),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { help = true }) {
+                            Icon(Icons.Outlined.Info, "Help and how to use Huelight")
+                        }
+                        IconButton(onClick = { adding = true }) { Icon(Icons.Default.Add, "Add lights") }
+                        IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Settings, "Settings") }
+                    },
+                )
+            },
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
+                ) {
+                    Tab.entries.forEach { t ->
+                        val selected = tab == t
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { tab = t },
+                            icon = {
+                                when (t) {
+                                    Tab.ROOMS -> Icon(if (selected) Icons.Filled.Home else Icons.Outlined.Home, null)
+                                    Tab.SCENES -> Icon(if (selected) Icons.Filled.Star else Icons.Outlined.Star, null)
+                                    Tab.LIGHTS -> Icon(painterResource(R.drawable.ic_bulb), null)
+                                }
+                            },
+                            label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            Crossfade(tab, Modifier.padding(padding), animationSpec = tween(200), label = "tab") { t ->
+                Column {
+                    when (t) {
+                        Tab.ROOMS -> RoomsScreen(onGoToLights = { adding = true }, onOpenRoom = { openRoom = it })
+                        Tab.SCENES -> ScenesScreen()
+                        Tab.LIGHTS -> LightsScreen()
+                    }
+                }
             }
         }
     }
 
-    if (settings) SettingsDialog(onDismiss = { settings = false })
+    if (settings) SettingsDialog(onDismiss = { settings = false }, onShowHelp = { settings = false; help = true })
+    if (help) HelpDialog(onDismiss = { help = false }, onShowGuide = { help = false; guide = true })
+    if (adding) AddLightsSheet(onDismiss = { adding = false })
+}
+
+/** One line under the big title that says what's going on right now. */
+private fun headerSubtitle(tab: Tab, data: dev.beam.lights.data.AppData, live: Map<String, dev.beam.lights.ble.LiveLight>): String {
+    fun plural(n: Int, w: String) = "$n $w" + if (n == 1) "" else "s"
+    return when (tab) {
+        Tab.ROOMS -> {
+            if (data.lights.isEmpty()) "Let's add your first light"
+            else {
+                val on = data.lights.count { live[it.address]?.state?.on == true }
+                if (on == 0) "All lights are off" else "${plural(on, "light")} on"
+            }
+        }
+        Tab.SCENES -> if (data.scenes.isEmpty()) "Save a look to reuse it" else plural(data.scenes.size, "scene")
+        Tab.LIGHTS -> {
+            val c = data.lights.count { live[it.address]?.conn == dev.beam.lights.ble.ConnState.CONNECTED }
+            if (data.lights.isEmpty()) "No lights paired yet" else "$c of ${plural(data.lights.size, "light")} connected"
+        }
+    }
+}
+
+@Composable
+private fun PermissionScreen(onAllow: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Amber.copy(alpha = 0.45f), Amber.copy(alpha = 0.06f)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_bulb), null, tint = Amber, modifier = Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+        Text("Huelight talks to your Hue bulbs over Bluetooth", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(
+            "Allow Nearby devices so Huelight can find and control them. Nothing leaves your phone.",
+            modifier = Modifier.padding(top = 12.dp, bottom = 32.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(onClick = onAllow, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Allow Bluetooth access") }
+    }
 }

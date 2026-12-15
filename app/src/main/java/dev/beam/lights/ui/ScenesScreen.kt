@@ -2,6 +2,9 @@ package dev.beam.lights.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import dev.beam.lights.data.Store
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ScenesScreen() {
     val data by Store.data.collectAsState()
@@ -55,7 +59,7 @@ fun ScenesScreen() {
     var deleting by remember { mutableStateOf<Scene?>(null) }
     var pickingRoom by remember { mutableStateOf(false) }
     var savingFor by remember { mutableStateOf<Room?>(null) }
-    val live by LightController.live.collectAsState()
+    val live by LightController.liveUi.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
@@ -66,10 +70,20 @@ fun ScenesScreen() {
     ) {
         if (data.scenes.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyHint(
+                    "No scenes yet",
+                    "Set a room up the way you like it, then save it as a scene. Tap a scene later to bring that look back.",
+                    if (data.rooms.isNotEmpty()) "Save current look" else null,
+                ) { if (data.rooms.size == 1) savingFor = data.rooms[0] else pickingRoom = true }
+            }
+        }
+        if (data.scenes.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "No scenes yet. Set a room up the way you like it, then tap \"Save scene\" below " +
-                        "(or \"Save current\" inside the room).",
+                    "Tap a scene to apply it · long-press to delete",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
                 )
             }
         }
@@ -78,18 +92,26 @@ fun ScenesScreen() {
             val ink = if (base.luminance() > 0.5f) Color.Black else Color.White
             Box(
                 Modifier
-                    .height(96.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(Brush.linearGradient(listOf(base, base.copy(alpha = 0.55f))))
-                    .clickable { scope.launch { LightController.applyScene(scene) } }
-                    .padding(14.dp)
+                    .combinedClickable(
+                        onClick = { scope.launch { LightController.applyScene(scene) } },
+                        onLongClick = { deleting = scene },
+                        onLongClickLabel = "Delete scene",
+                    )
+                    .padding(16.dp)
             ) {
                 Column(Modifier.align(Alignment.BottomStart)) {
                     Text(scene.name, color = ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
                     Text(data.room(scene.roomId)?.name ?: "", color = ink.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = { deleting = scene }, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Icon(Icons.Default.Delete, "Delete", tint = ink.copy(alpha = 0.6f))
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(ink.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, tint = ink.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
                 }
             }
         }

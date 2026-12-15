@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview for Scene grid (static mock of SceneGridWidget). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/preview_r24"
+    android:backgroundTint="#F01B171F"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginBottom="4dp"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/preview_scenes"
+        android:textColor="#FFB3AABB"
+        android:textSize="12sp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FFFFB547" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_relax" android:textColor="#FF1A1410" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B31A1410" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FFDCE6FF" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_focus" android:textColor="#FF1A1410" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B31A1410" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FF6A2CF0" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_movie" android:textColor="#FFFFFFFF" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B3FFFFFF" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FFFF7A3D" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_evening" android:textColor="#FF1A1410" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B31A1410" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FFFFF1E6" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_bright" android:textColor="#FF1A1410" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B31A1410" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+            <FrameLayout android:layout_width="0dp" android:layout_height="58dp" android:layout_weight="1" android:padding="3dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/preview_r16" android:backgroundTint="#FF8B1E3F" android:gravity="bottom" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" android:text="@string/preview_scene_night" android:textColor="#FFFFFFFF" android:textSize="14sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="@string/preview_room_name" android:textColor="#B3FFFFFF" android:textSize="11sp" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+</LinearLayout>

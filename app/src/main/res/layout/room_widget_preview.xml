@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview for Room controls (static mock of RoomWidget's full layout). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/preview_r24"
+    android:backgroundTint="#FF4A3A1C"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/preview_room_name"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/preview_brightness"
+                android:textColor="#FFB3AABB"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/preview_oval"
+            android:backgroundTint="#FFFFC800">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_power"
+                android:tint="#FF1A1410" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 10-step brightness bar, 6 filled -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#81FFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#8FFFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#9DFFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#ABFFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#B9FFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#C7FFC800" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#FF332D39" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#FF332D39" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#FF332D39" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r7" android:backgroundTint="#FF332D39" />
+    </LinearLayout>
+
+    <!-- Colour swatches -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFF5C08A" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFFF2626" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFFF8026" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFFFDA26" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FF26FF4D" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FF26DDFF" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FF2660FF" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFA526FF" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+            <View android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:background="@drawable/preview_oval" android:backgroundTint="#FFFF26C1" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Warm → cool bar, warm-white selected -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#59FF9329" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#59FFA757" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#FFFFC58F" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#59FFDDBF" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#59FFF1E6" />
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginHorizontal="1.5dp" android:background="@drawable/preview_r12" android:backgroundTint="#59DCE6FF" />
+    </LinearLayout>
+</LinearLayout>

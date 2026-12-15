@@ -48,7 +48,7 @@ class RoomWidgetConfigActivity : ComponentActivity() {
                         Text("Which room?", style = MaterialTheme.typography.headlineSmall)
                         if (data.rooms.isEmpty()) {
                             Text(
-                                "You have no rooms yet. Open Beam, pair lights and create a room first.",
+                                "You have no rooms yet. Open Huelight, pair lights and create a room first.",
                                 Modifier.padding(top = 16.dp),
                             )
                         }

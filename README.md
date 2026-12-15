@@ -10,6 +10,14 @@ An Android app for controlling Philips Hue **Bluetooth** bulbs directly from you
   room's scenes. Extra rows appear as you make it taller. Long-press → reconfigure to change the room.
 - **Scene grid widget** (resizable): every scene as a coloured tile.
 - **Quick Settings tiles** "Beam 1–3": each one toggles a room or applies a scene (set in Settings).
+- **Effects** (room → *Effects* tab): Rainbow, Rainbow wave, My colours (your own palette, up to 8), Party, Ocean,
+  Fireplace, Candle and Breathe, with Speed and Effect brightness sliders. Tap a card to start it and tap again to stop.
+  A notification with a Stop button keeps it running in the background. Changing a light's power, colour or scene stops
+  the effect on that light. Changing brightness (app, widget or tile) changes the effect's brightness instead.
+  Candle and Breathe also work on white-only bulbs.
+- **Adding lights**: the **+** in the top bar, or *Add lights* inside a room (new lights go straight into that room).
+  Pick a target room in the sheet, use *Add all* for several bulbs, and tap *Blink* to see which bulb you just added.
+  Bulbs already paired with this phone are listed separately and need no pairing mode. New lights get unique names.
 - **Live mode** (Settings): keeps bulbs connected so widgets and tiles show real state and respond instantly.
   It uses more battery. When it's off, bulbs connect on demand (about 1–3 s) and disconnect after 45 s idle.
 
@@ -23,8 +31,11 @@ Samsung publishes no separate third-party lock screen widget API.
   `samsung.appwidget.colorful.info` metadata with `targetHost=home|lock_and_aod` was accepted by the system but did
   not get Beam listed, so it was not kept. The `keyguard` declaration still covers AOSP-style hosts (Android 16 QPR2+)
   and any future One UI that opens the picker.
-- **Good Lock → LockStar** (the way to do it on One UI today): edit the lock screen in LockStar → *Add widget* →
-  Beam → *Room controls*.
+- **Good Lock → LockStar** (the way to do it on One UI today, tested with LockStar 9.0.00.5): in the LockStar editor
+  tap the **LockStar** button → **App Widgets** → Beam → *Room controls*. (The *Add widgets* button under the clock is
+  One UI's own Samsung-only list.) LockStar starts it at ~195×100 dp, which gives the compact layout; tap the widget
+  and drag its corner handles to full width for the same layout as the home screen. Brightness taps on the locked
+  screen reach the bulbs in under a second without unlocking.
   LockStar hides widgets when an image-based AOD clock or a ClockFace clock is active.
 - **No unlock needed** for power, brightness, colour, warmth and scene taps on *Room controls*. These are broadcast
   actions (Glance `actionRunCallback`) that talk to the bulbs over BLE in the background.
@@ -63,7 +74,14 @@ gradle wrapper --gradle-version 8.11.1
 gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The watch APK
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+**Release builds** (`gradlew assembleRelease`) are what to install day to day and ship. They're shrunk and optimised with
+R8 (about 4 MB instead of about 39 MB) and include Compose's startup profiles, so animations and drags are much smoother
+than in a debug build. They're signed with your own key if a `keystore.properties` sits next to `settings.gradle.kts`
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`; git-ignored). Otherwise they use the debug key, so they install
+as updates over existing builds and keep your lights and rooms. Switching to your own key later means uninstalling once.
+The phone and watch apps must always be signed with the same key. The watch APK
 (`gradlew :wear:assembleDebug`) is written to `wear/build/outputs/apk/debug/wear-debug.apk`. To install it, use
 `adb pair` / `adb connect` with Wireless debugging on the watch.
 

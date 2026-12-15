@@ -74,11 +74,12 @@ abstract class SlotTile(private val slot: Int) : TileService() {
     }
 
     private fun unassigned(tile: Tile) {
-        tile.label = "Beam $slot"
+        tile.label = "Huelight $slot"
         tile.subtitle = "Set up in app"
         tile.state = Tile.STATE_INACTIVE
     }
 
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") // Intent form only used below API 34
     private fun openApp() {
         val intent = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

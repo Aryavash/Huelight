@@ -99,7 +99,7 @@ private fun RoomList(onOpen: (String) -> Unit) {
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         ScalingLazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            item { ListHeader { Text("Beam", color = Amber, fontWeight = FontWeight.SemiBold) } }
+            item { ListHeader { Text("Huelight", color = Amber, fontWeight = FontWeight.SemiBold) } }
             if (phone == false) {
                 item {
                     Text(
@@ -113,7 +113,7 @@ private fun RoomList(onOpen: (String) -> Unit) {
             if (rooms.isEmpty()) {
                 item {
                     Text(
-                        if (phone == false) "Open Beam on your phone nearby." else "Create rooms in Beam on your phone.",
+                        if (phone == false) "Open Huelight on your phone nearby." else "Create rooms in Huelight on your phone.",
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.caption2,
                         modifier = Modifier.fillMaxWidth().padding(8.dp),

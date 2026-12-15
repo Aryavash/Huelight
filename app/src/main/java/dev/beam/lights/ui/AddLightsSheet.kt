@@ -1,5 +1,11 @@
 package dev.beam.lights.ui
 
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -70,7 +78,7 @@ private fun scanQr(context: Context, onResult: (String) -> Unit, onError: (Strin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddLightsSheet(onDismiss: () -> Unit) {
+fun AddLightsSheet(onDismiss: () -> Unit, intoRoomId: String? = null) {
     val context = LocalContext.current
     val data by Store.data.collectAsState()
     val scope = rememberCoroutineScope()
@@ -82,18 +90,31 @@ fun AddLightsSheet(onDismiss: () -> Unit) {
     var typing by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     var autoPaired by remember { mutableStateOf(false) }
+    // Room that new lights go into (null = none). Starts as the room the sheet was opened from.
+    var targetRoom by remember { mutableStateOf(intoRoomId ?: data.rooms.singleOrNull()?.id) }
+    val bonded = remember { Scanner.bondedHue(context) }
 
-    fun pair(f: FoundLight) {
+    fun pair(f: FoundLight): kotlinx.coroutines.Job? {
+        if (status[f.address] == AddStatus.PAIRING) return null
         status[f.address] = AddStatus.PAIRING
-        scope.launch {
+        return scope.launch {
             val ok = Scanner.bond(context, f.address)
             if (ok) {
                 val mac = qr?.takeIf { f.matches(it) }?.zigbeeMac
-                Store.addLight(Light(f.address, f.name, zigbeeMac = mac))
+                if (Store.data.value.light(f.address) == null) {
+                    val base = f.name.takeUnless { it.isBlank() || it == "Hue light" } ?: "Hue bulb"
+                    Store.addLight(Light(f.address, Store.uniqueLightName(base), zigbeeMac = mac))
+                }
+                targetRoom?.let { Store.addToRoom(it, listOf(f.address)) }
                 LightController.refresh(listOf(f.address))
             }
             status[f.address] = if (ok) AddStatus.ADDED else AddStatus.FAILED
         }
+    }
+
+    // One bond at a time: Android's Bluetooth stack copes badly with parallel pairing requests.
+    fun pairAll(list: List<FoundLight>) {
+        scope.launch { list.forEach { pair(it)?.join() } }
     }
 
     fun useCode(text: String) {
@@ -123,16 +144,46 @@ fun AddLightsSheet(onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Text("Add lights", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
+            Text("Add lights", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "Pair Hue Bluetooth bulbs with this phone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            if (data.rooms.isNotEmpty()) {
+                SectionLabel("Put new lights in")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                    item { FilterChip(targetRoom == null, { targetRoom = null }, label = { Text("No room") }) }
+                    items(data.rooms, key = { it.id }) { r ->
+                        FilterChip(targetRoom == r.id, { targetRoom = r.id }, label = { Text(r.name) })
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = {
-                    scanQr(context, onResult = { useCode(it) }, onError = { error = it })
-                }) { Text("Scan QR code") }
-                OutlinedButton(onClick = { typing = !typing }) { Text("Type code") }
+                AddOption(
+                    icon = androidx.compose.ui.res.painterResource(dev.beam.lights.R.drawable.ic_qr),
+                    title = "Scan QR code",
+                    subtitle = "Fastest · on the bulb",
+                    highlighted = true,
+                    modifier = Modifier.weight(1f),
+                ) { scanQr(context, onResult = { useCode(it) }, onError = { error = it }) }
+                AddOption(
+                    icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(androidx.compose.material.icons.Icons.Filled.Edit),
+                    title = "Type code",
+                    subtitle = "HUE:… or 16-digit ID",
+                    highlighted = typing,
+                    modifier = Modifier.weight(1f),
+                ) { typing = !typing }
             }
 
             if (typing) {
@@ -175,11 +226,27 @@ fun AddLightsSheet(onDismiss: () -> Unit) {
                 Text(it, color = MaterialTheme.colorScheme.error)
             }
 
+            val pairedHere = bonded.filter { b -> data.light(b.address) == null || status[b.address] != null }
+            if (pairedHere.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel("Already paired with this phone", Modifier.weight(1f))
+                    val idle = pairedHere.filter { status[it.address] == null }
+                    if (idle.size > 1) TextButton(onClick = { pairAll(idle) }) { Text("Add all") }
+                }
+                Text(
+                    "No pairing mode needed for these.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                pairedHere.forEach { f -> FoundRow(f, isMatch = false, st = status[f.address] ?: AddStatus.IDLE, onAdd = { pair(f) }) }
+            }
+
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Nearby bulbs", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                SectionLabel("Nearby bulbs", Modifier.weight(1f))
                 Text("Show all devices", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.width(6.dp))
                 Switch(showAll, { showAll = it })
@@ -192,38 +259,109 @@ fun AddLightsSheet(onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
 
-            val list = found.values.sortedWith(
-                compareByDescending<FoundLight> { f -> qr?.let { f.matches(it) } == true }.thenByDescending { it.rssi }
-            )
+            val list = found.values
+                .filter { f -> pairedHere.none { it.address == f.address } }
+                .sortedWith(
+                    compareByDescending<FoundLight> { f -> qr?.let { f.matches(it) } == true }.thenByDescending { it.rssi }
+                )
+            fun stOf(f: FoundLight) = status[f.address] ?: if (data.light(f.address) != null) AddStatus.ADDED else AddStatus.IDLE
+            val addable = list.filter { stOf(it) == AddStatus.IDLE }
+            if (addable.size > 1) {
+                FilledTonalButton(onClick = { pairAll(addable) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Add all ${addable.size} nearby bulbs")
+                }
+            }
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(list, key = { it.address }) { f ->
-                    val isMatch = qr?.let { f.matches(it) } == true
-                    val already = data.light(f.address) != null
-                    val st = status[f.address] ?: if (already) AddStatus.ADDED else AddStatus.IDLE
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(f.name + if (isMatch) "  ·  matches QR" else "", fontWeight = if (isMatch) FontWeight.SemiBold else null)
-                            Text("${f.address} · ${f.rssi} dBm", style = MaterialTheme.typography.bodySmall)
-                            if (st == AddStatus.FAILED) {
-                                Text(
-                                    "Pairing failed. Put the bulb in pairing mode and retry.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                        when (st) {
-                            AddStatus.IDLE, AddStatus.FAILED -> FilledTonalButton(onClick = { pair(f) }) {
-                                Text(if (st == AddStatus.FAILED) "Retry" else "Add")
-                            }
-                            AddStatus.PAIRING -> CircularProgressIndicator(Modifier.size(24.dp))
-                            AddStatus.ADDED -> Text("Added", color = Amber)
-                        }
-                    }
+                    FoundRow(f, isMatch = qr?.let { f.matches(it) } == true, st = stOf(f), onAdd = { pair(f) }, showRssi = true)
                 }
             }
             Spacer(Modifier.height(12.dp))
             Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
+    }
+}
+
+/** One bulb in the add list: name, then Add / spinner / Added + Blink. */
+@Composable
+private fun FoundRow(f: FoundLight, isMatch: Boolean, st: AddStatus, onAdd: () -> Unit, showRssi: Boolean = false) {
+    val scope = rememberCoroutineScope()
+    val data by Store.data.collectAsState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if (isMatch) Modifier.border(1.5.dp, Amber.copy(alpha = 0.7f), RoundedCornerShape(22.dp)) else Modifier)
+            .padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(
+                if (st == AddStatus.ADDED) Amber.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerHighest
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                androidx.compose.ui.res.painterResource(dev.beam.lights.R.drawable.ic_bulb), null,
+                tint = if (st == AddStatus.ADDED) Amber else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            val shown = data.light(f.address)?.name ?: f.name
+            Text(shown, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            if (isMatch) Text("Matches your QR code", style = MaterialTheme.typography.labelMedium, color = Amber)
+            Text(
+                if (showRssi) "${f.address} · ${f.rssi} dBm" else f.address,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (st == AddStatus.FAILED) {
+                Text(
+                    "Pairing failed. Put the bulb in pairing mode and retry.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        when (st) {
+            AddStatus.IDLE, AddStatus.FAILED -> FilledTonalButton(onClick = onAdd) {
+                Text(if (st == AddStatus.FAILED) "Retry" else "Add")
+            }
+            AddStatus.PAIRING -> CircularProgressIndicator(Modifier.size(24.dp))
+            AddStatus.ADDED -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Added", color = Amber)
+                TextButton(onClick = { scope.launch { LightController.identify(f.address) } }) { Text("Blink") }
+            }
+        }
+    }
+}
+
+
+/** Big tappable option card used at the top of the Add lights sheet. */
+@Composable
+private fun AddOption(
+    icon: androidx.compose.ui.graphics.painter.Painter,
+    title: String,
+    subtitle: String,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (highlighted) Amber.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, if (highlighted) Amber.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Icon(icon, null, tint = if (highlighted) Amber else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

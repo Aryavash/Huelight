@@ -2,13 +2,16 @@ package dev.beam.lights
 
 import android.app.Application
 import android.content.Context
+import dev.beam.lights.ble.Effects
 import dev.beam.lights.ble.LightController
 import dev.beam.lights.data.Store
 import dev.beam.lights.tile.BeamTiles
 import dev.beam.lights.widget.RoomWidget
 import dev.beam.lights.widget.SceneGridWidget
 import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -33,8 +36,13 @@ object WidgetSync {
         LightController.scope.launch {
             combine(Store.data, LightController.live) { d, l -> d to l }
                 .drop(1) // widgets already render current data when the process starts
-                .debounce { if (appVisible) 300L else 40L }
-                .collect { refreshAll(app) }
+                .debounce { if (Effects.running.value.isNotEmpty()) 0L else if (appVisible) 300L else 40L }
+                .conflate()
+                .collect {
+                    refreshAll(app)
+                    // An effect changes the bulbs several times a second: redraw at most every 2 s meanwhile.
+                    if (Effects.running.value.isNotEmpty()) delay(2_000)
+                }
         }
     }
 

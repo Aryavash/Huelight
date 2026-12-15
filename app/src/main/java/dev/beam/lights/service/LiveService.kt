@@ -70,7 +70,7 @@ class LiveService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_bulb)
-            .setContentTitle("Beam is keeping your lights connected")
+            .setContentTitle("Huelight is keeping your lights connected")
             .setContentText("Widgets and tiles show live state")
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())

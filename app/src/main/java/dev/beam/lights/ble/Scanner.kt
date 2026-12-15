@@ -74,6 +74,20 @@ object Scanner {
         awaitClose { runCatching { scanner.stopScan(cb) } }
     }
 
+    /**
+     * Hue bulbs already bonded to this phone (e.g. paired before, or by another app on this phone).
+     * They can be added without pairing mode.
+     */
+    fun bondedHue(context: Context): List<FoundLight> = runCatching {
+        adapter(context)?.bondedDevices.orEmpty()
+            .filter { d ->
+                d.type != BluetoothDevice.DEVICE_TYPE_CLASSIC &&
+                    (d.uuids?.any { it.uuid == HueGatt.ADVERTISED.uuid } == true ||
+                        d.name?.contains("hue", ignoreCase = true) == true)
+            }
+            .map { FoundLight(it.address, it.name ?: "Hue light", rssi = 0, bonded = true) }
+    }.getOrDefault(emptyList())
+
     /** Bonds with a bulb. The bulb must be in pairing mode. */
     suspend fun bond(context: Context, address: String): Boolean {
         val device = adapter(context)?.getRemoteDevice(address) ?: return false

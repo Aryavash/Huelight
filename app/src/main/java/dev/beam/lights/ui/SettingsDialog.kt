@@ -1,6 +1,13 @@
 package dev.beam.lights.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,13 +41,15 @@ import dev.beam.lights.service.LiveService
 import dev.beam.lights.tile.BeamTiles
 
 @Composable
-fun SettingsDialog(onDismiss: () -> Unit) {
+fun SettingsDialog(onDismiss: () -> Unit, onShowHelp: () -> Unit = {}) {
     val context = LocalContext.current
     val data by Store.data.collectAsState()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings") },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(28.dp),
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,16 +70,36 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     )
                 }
 
-                HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                HorizontalDivider(Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Text("Quick Settings tiles", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Add \"Beam 1–3\" tiles from your notification shade's edit menu, then choose what each one does.",
+                    "Add \"Huelight 1–3\" tiles from your notification shade's edit menu, then choose what each one does.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
                 for (slot in 1..BeamTiles.SLOTS) {
                     TileSlotPicker(slot, data)
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onShowHelp)
+                        .padding(vertical = 8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Help & FAQ", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Answers to common questions, and the quick guide.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
@@ -89,7 +118,7 @@ private fun TileSlotPicker(slot: Int, data: AppData) {
     } ?: "Not set"
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        Text("Beam $slot", Modifier.weight(1f))
+        Text("Huelight $slot", Modifier.weight(1f))
         Box {
             OutlinedButton(onClick = { open = true }) { Text(label) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

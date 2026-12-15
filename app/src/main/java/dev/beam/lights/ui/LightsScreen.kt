@@ -21,6 +21,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.res.painterResource
+import dev.beam.lights.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -50,7 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LightsScreen() {
     val data by Store.data.collectAsState()
-    val live by LightController.live.collectAsState()
+    val live by LightController.liveUi.collectAsState()
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Light?>(null) }
@@ -76,20 +81,42 @@ fun LightsScreen() {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(14.dp),
+                        .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val bulb = st?.takeIf { it.on }?.let { displayColor(it).asColor() }
                     Box(
                         Modifier
-                            .size(36.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
-                            .background(st?.takeIf { it.on }?.let { displayColor(it).asColor() } ?: Color(0xFF34303A))
-                    )
-                    Spacer(Modifier.width(12.dp))
+                            .background(bulb?.copy(alpha = 0.22f) ?: MaterialTheme.colorScheme.surfaceContainerHighest),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_bulb), null,
+                            tint = bulb ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(light.name, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (l?.conn) {
+                                        ConnState.CONNECTED -> Color(0xFF7EE0A1)
+                                        ConnState.CONNECTING -> Amber
+                                        else -> MaterialTheme.colorScheme.outline
+                                    }
+                                )
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             when (l?.conn) {
                                 ConnState.CONNECTED -> "Connected · " + when {
@@ -103,12 +130,31 @@ fun LightsScreen() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        }
                     }
-                    IconButton(onClick = { scope.launch { LightController.refresh(listOf(light.address)) } }) {
-                        Icon(Icons.Default.Refresh, "Reconnect")
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Default.MoreVert, "More options for ${light.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Reconnect") },
+                                leadingIcon = { Icon(Icons.Default.Refresh, null) },
+                                onClick = { menu = false; scope.launch { LightController.refresh(listOf(light.address)) } },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Rename") },
+                                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                onClick = { menu = false; renaming = light },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Remove") },
+                                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                onClick = { menu = false; removing = light },
+                            )
+                        }
                     }
-                    IconButton(onClick = { renaming = light }) { Icon(Icons.Default.Edit, "Rename") }
-                    IconButton(onClick = { removing = light }) { Icon(Icons.Default.Delete, "Remove") }
                 }
             }
         }

@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.beam.lights.ble.ColorMath
 import dev.beam.lights.ble.HueGatt
 
@@ -35,25 +39,66 @@ val Amber = Color(0xFFFFB547)
 @Composable
 fun BeamTheme(content: @Composable () -> Unit) {
     MaterialTheme(
+        // Deep, slightly warm plum-black (in the spirit of Hue Essentials' #191119 splash) with
+        // tonal surface steps, so cards read as layers instead of flat grey boxes.
         colorScheme = darkColorScheme(
             primary = Amber,
             onPrimary = Color(0xFF2A1A00),
+            primaryContainer = Color(0xFF3D2C12),
+            onPrimaryContainer = Color(0xFFFFDDB0),
             secondary = Color(0xFFE8C08A),
-            background = Color(0xFF0E0D10),
-            surface = Color(0xFF0E0D10),
-            surfaceContainer = Color(0xFF1A181D),
-            surfaceContainerHigh = Color(0xFF232027),
-            surfaceContainerHighest = Color(0xFF2C2831),
-            surfaceContainerLow = Color(0xFF141216),
-            outlineVariant = Color(0xFF3A3640),
+            secondaryContainer = Color(0xFF2E2433),
+            onSecondaryContainer = Color(0xFFF1E4F0),
+            background = Color(0xFF110E12),
+            onBackground = Color(0xFFF3EEF3),
+            surface = Color(0xFF110E12),
+            onSurface = Color(0xFFF3EEF3),
+            onSurfaceVariant = Color(0xFFB3A9B4),
+            surfaceContainerLowest = Color(0xFF0C0A0D),
+            surfaceContainerLow = Color(0xFF161218),
+            surfaceContainer = Color(0xFF1C171E),
+            surfaceContainerHigh = Color(0xFF241F27),
+            surfaceContainerHighest = Color(0xFF2D2730),
+            outline = Color(0xFF6E6470),
+            outlineVariant = Color(0xFF3A333D),
         ),
-        typography = androidx.compose.material3.Typography(),
+        typography = BeamTypography,
         shapes = androidx.compose.material3.Shapes(
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(20.dp),
             large = RoundedCornerShape(28.dp),
         ),
         content = content,
+    )
+}
+
+/** Tighter, heavier headings and calmer body text than the Material defaults. */
+private val BeamTypography = androidx.compose.material3.Typography().let { t ->
+    val sb = androidx.compose.ui.text.font.FontWeight.SemiBold
+    val md = androidx.compose.ui.text.font.FontWeight.Medium
+    t.copy(
+        displaySmall = t.displaySmall.copy(fontWeight = sb, letterSpacing = (-0.5).sp),
+        headlineLarge = t.headlineLarge.copy(fontWeight = sb, letterSpacing = (-0.5).sp),
+        headlineMedium = t.headlineMedium.copy(fontWeight = sb, letterSpacing = (-0.4).sp),
+        headlineSmall = t.headlineSmall.copy(fontWeight = sb, letterSpacing = (-0.2).sp),
+        titleLarge = t.titleLarge.copy(fontWeight = sb, letterSpacing = (-0.1).sp),
+        titleMedium = t.titleMedium.copy(fontWeight = sb, letterSpacing = 0.sp),
+        titleSmall = t.titleSmall.copy(fontWeight = md, letterSpacing = 0.sp),
+        labelLarge = t.labelLarge.copy(fontWeight = sb, letterSpacing = 0.1.sp),
+        labelMedium = t.labelMedium.copy(fontWeight = md, letterSpacing = 0.2.sp),
+        bodyMedium = t.bodyMedium.copy(letterSpacing = 0.1.sp),
+        bodySmall = t.bodySmall.copy(letterSpacing = 0.15.sp),
+    )
+}
+
+/** Small uppercase section label, used to group content on long screens. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Text(
+        text.uppercase(),
+        modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -143,6 +188,54 @@ fun PresetRow(onPick: (Preset) -> Unit, showColor: Boolean, showTemp: Boolean) {
                     .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                     .clickable { onPick(p) }
             )
+        }
+    }
+}
+
+/**
+ * Pill-shaped tab switcher: a soft track with a sliding highlight under the selected tab.
+ * Calmer and more "app-like" than Material's outlined segmented buttons.
+ */
+@Composable
+fun PillTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, accent: Color = Amber) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(RoundedCornerShape(23.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(4.dp)
+    ) {
+        val w = maxWidth / tabs.size
+        val x by androidx.compose.animation.core.animateDpAsState(
+            w * selected, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f), label = "tab",
+        )
+        Box(
+            Modifier
+                .padding(start = x)
+                .width(w)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(19.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(19.dp))
+        )
+        Row(Modifier.fillMaxSize()) {
+            tabs.forEachIndexed { i, label ->
+                val on = i == selected
+                val ink by androidx.compose.animation.animateColorAsState(
+                    if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "ink",
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(19.dp))
+                        .clickable { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
+                }
+            }
         }
     }
 }

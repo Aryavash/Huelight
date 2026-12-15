@@ -1,6 +1,8 @@
 package dev.beam.lights.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -94,12 +96,13 @@ fun ColorWheel(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentPins by rememberUpdatedState(pins)
+    val pinsState = rememberUpdatedState(pins)
+    val currentPins by pinsState
     val currentLinked by rememberUpdatedState(linked)
     val dragging = remember { mutableStateMapOf<String, Offset>() }
     var active by remember { mutableStateOf<String?>(null) }
 
-    Canvas(
+    Spacer(
         modifier
             .fillMaxWidth()
             .aspectRatio(1f)
@@ -135,50 +138,45 @@ fun ColorWheel(
                     onMove(ids, u)
                 }
             }
-    ) {
-        val r = size.minDimension / 2f
-        val c = Offset(size.width / 2f, size.height / 2f)
-        when (mode) {
-            WheelMode.COLOR -> {
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        (0..12).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 30f, 1f, 1f))) },
-                        center = c,
-                    ),
-                    radius = r, center = c,
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), center = c, radius = r),
-                    radius = r, center = c,
-                )
+            .drawWithCache {
+                // Gradients are built once per size, not on every frame of a drag.
+                val r = size.minDimension / 2f
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val wheel: List<Brush> = when (mode) {
+                    WheelMode.COLOR -> listOf(
+                        Brush.sweepGradient(HueSweep, center = c),
+                        Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), center = c, radius = r),
+                    )
+                    WheelMode.WHITE -> listOf(
+                        Brush.verticalGradient(WhiteStops, startY = c.y - r, endY = c.y + r),
+                    )
+                }
+                val shadow = Color.Black.copy(alpha = 0.28f)
+                val ring = Color.Black.copy(alpha = 0.15f)
+                val stroke = Stroke(1.dp.toPx())
+                onDrawBehind {
+                    wheel.forEach { drawCircle(brush = it, radius = r, center = c) }
+                    // pins: selected one drawn last and larger
+                    pinsState.value.sortedBy { it.selected }.forEach { pin ->
+                        val p = dragging[pin.id] ?: pin.pos
+                        val at = Offset(c.x + p.x * r, c.y + p.y * r)
+                        val pr = if (pin.selected) 22.dp.toPx() else 17.dp.toPx()
+                        drawCircle(shadow, pr + 3.dp.toPx(), at + Offset(0f, 2.dp.toPx()))
+                        drawCircle(Color.White, pr, at)
+                        drawCircle(pin.color, pr - 4.dp.toPx(), at)
+                        if (pin.selected) drawCircle(ring, pr - 4.dp.toPx(), at, style = stroke)
+                    }
+                }
             }
-            WheelMode.WHITE -> {
-                drawCircle(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(ColorMath.miredToArgb(HueGatt.MIRED_COOL)),
-                            Color(ColorMath.miredToArgb(300)),
-                            Color(ColorMath.miredToArgb(HueGatt.MIRED_WARM)),
-                        ),
-                        startY = c.y - r, endY = c.y + r,
-                    ),
-                    radius = r, center = c,
-                )
-            }
-        }
-
-        // pins: selected one drawn last and larger
-        pins.sortedBy { it.selected }.forEach { pin ->
-            val p = dragging[pin.id] ?: pin.pos
-            val at = Offset(c.x + p.x * r, c.y + p.y * r)
-            val pr = if (pin.selected) 22.dp.toPx() else 17.dp.toPx()
-            drawCircle(Color.Black.copy(alpha = 0.28f), pr + 3.dp.toPx(), at + Offset(0f, 2.dp.toPx()))
-            drawCircle(Color.White, pr, at)
-            drawCircle(pin.color, pr - 4.dp.toPx(), at)
-            if (pin.selected) drawCircle(Color.Black.copy(alpha = 0.15f), pr - 4.dp.toPx(), at, style = Stroke(1.dp.toPx()))
-        }
-    }
+    )
 }
+
+private val HueSweep = (0..12).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 30f, 1f, 1f))) }
+private val WhiteStops = listOf(
+    Color(ColorMath.miredToArgb(HueGatt.MIRED_COOL)),
+    Color(ColorMath.miredToArgb(300)),
+    Color(ColorMath.miredToArgb(HueGatt.MIRED_WARM)),
+)
 
 /**
  * Thick full-width brightness bar: drag or tap anywhere to set; fill uses the lights' colours.
@@ -193,9 +191,18 @@ fun PillSlider(
     label: String? = null,
     height: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
-    var local by remember { mutableStateOf<Float?>(null) }
-    val shown = (local ?: value).coerceIn(0.02f, 1f)
+    // Finger position while dragging (NaN = not dragging).
+    val local = remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
+    // Under the finger the bar tracks exactly; changes from elsewhere (widget, other bulbs, a scene) glide.
+    val glide = androidx.compose.animation.core.animateFloatAsState(
+        value, androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "pill",
+    )
+    fun shown() = local.floatValue.let { if (it.isNaN()) glide.value else it }.coerceIn(0f, 1f)
+    // Only the percentage text recomposes, and only when the whole number changes.
+    val percent by remember { androidx.compose.runtime.derivedStateOf { (shown() * 100).toInt().coerceAtLeast(1) } }
     val change by rememberUpdatedState(onChange)
+    val fillBrush by rememberUpdatedState(fill)
 
     Box(
         modifier
@@ -203,6 +210,16 @@ fun PillSlider(
             .height(height)
             .clip(RoundedCornerShape(height / 2))
             .background(Color.White.copy(alpha = 0.10f))
+            // The fill is drawn, not laid out: dragging redraws one rectangle instead of re-measuring.
+            .drawBehind {
+                // Never narrower than it is tall, so low values show a neat circle, not a sliver.
+                val w = if (shown() <= 0f) 0f else maxOf(size.height, size.width * shown())
+                if (w > 0f) drawRoundRect(
+                    brush = fillBrush,
+                    size = androidx.compose.ui.geometry.Size(w, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                )
+            }
             .pointerInput(Unit) {
                 detectTapGestures { o ->
                     val v = (o.x / size.width).coerceIn(0.01f, 1f)
@@ -211,27 +228,20 @@ fun PillSlider(
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> local = (o.x / size.width).coerceIn(0.01f, 1f) },
+                    onDragStart = { o -> local.floatValue = (o.x / size.width).coerceIn(0.01f, 1f) },
                     onHorizontalDrag = { ch, _ ->
                         ch.consume()
                         val v = (ch.position.x / size.width).coerceIn(0.01f, 1f)
-                        local = v
+                        local.floatValue = v
                         change(v)
                     },
-                    onDragEnd = { local = null },
-                    onDragCancel = { local = null },
+                    onDragEnd = { local.floatValue = Float.NaN },
+                    onDragCancel = { local.floatValue = Float.NaN },
                 )
             },
     ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(shown)
-                .clip(RoundedCornerShape(height / 2))
-                .background(fill)
-        )
         Text(
-            label ?: "${(shown * 100).toInt()}%",
+            label ?: "$percent%",
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 18.dp),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,

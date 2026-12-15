@@ -57,7 +57,7 @@ class SceneGridWidget : GlanceAppWidget() {
                 )
                 if (data.scenes.isEmpty()) {
                     Text(
-                        "Save a scene in Beam to see it here",
+                        "Save a scene in Huelight to see it here",
                         modifier = GlanceModifier.padding(6.dp).clickable(actionStartActivity<MainActivity>()),
                         style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp),
                     )

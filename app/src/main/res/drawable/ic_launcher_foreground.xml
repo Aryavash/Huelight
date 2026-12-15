@@ -1,0 +1,45 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.86" android:scaleY="0.86" android:pivotX="54" android:pivotY="54">
+    <!-- soft glow behind the light -->
+    <path android:pathData="M54,20a34,34 0,1 1,0 68a34,34 0,1 1,0 -68z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="34">
+                <item android:offset="0" android:color="#40FFFFFF" />
+                <item android:offset="1" android:color="#00FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- three beams of light; where they overlap they add up, like real light, to white in the middle -->
+    <path android:fillColor="#FFFF3D6E" android:pathData="M54,26a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+    <path android:fillColor="#FF3DD6FF" android:pathData="M44,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+    <path android:fillColor="#FF7DFF6A" android:pathData="M64,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+    <group android:name="inPink">
+        <clip-path android:pathData="M54,26a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        <path android:fillColor="#FFFFE0FF" android:pathData="M44,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        <path android:fillColor="#FFFFFFAA" android:pathData="M64,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        <group android:name="inPinkAndCyan">
+            <clip-path android:pathData="M44,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+            <path android:fillColor="#FFFFFFFF" android:pathData="M64,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        </group>
+    </group>
+    <group android:name="inCyan">
+        <clip-path android:pathData="M44,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        <group android:name="inCyanNotPink">
+            <path android:fillColor="#FF9CFFFF" android:pathData="M64,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        </group>
+    </group>
+    <!-- redraw the white centre on top of the cyan+green overlap -->
+    <group android:name="centre">
+        <clip-path android:pathData="M54,26a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        <group>
+            <clip-path android:pathData="M44,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+            <path android:fillColor="#FFFFFFFF" android:pathData="M64,43a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+        </group>
+    </group>
+    </group>
+</vector>

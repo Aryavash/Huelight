@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,13 +73,13 @@ import dev.beam.lights.data.Scene
 import dev.beam.lights.data.Store
 import kotlinx.coroutines.launch
 
-private val Tabs = listOf("Colour", "White")
+private val Tabs = listOf("Colour", "White", "Effects")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
     val data by Store.data.collectAsState()
-    val live by LightController.live.collectAsState()
+    val live by LightController.liveUi.collectAsState()
     val room = data.room(roomId)
     BackHandler(onBack = onBack)
     if (room == null) {
@@ -87,12 +89,14 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
 
     val s = summarize(room, live)
     val scope = rememberCoroutineScope()
-    val colors = roomColors(room, live)
+    val colors = animateColors(roomColors(room, live))
+    val bg = MaterialTheme.colorScheme.background
     var tab by rememberSaveable { mutableIntStateOf(if (s.hasColor) 0 else 1) }
     var linked by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableStateOf(room.lights.firstOrNull()) }
     var editing by remember { mutableStateOf(false) }
     var savingScene by remember { mutableStateOf(false) }
+    var addingLights by remember { mutableStateOf(false) }
 
     val colorLights = room.lights.filter { live[it]?.hasColor != false }
     val whiteLights = room.lights.filter { live[it]?.hasTemp != false }
@@ -100,26 +104,44 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
     fun targets(pool: List<String>) = if (linked) pool else listOfNotNull(selected?.takeIf { it in pool })
 
     // soft glow of the room's colours behind the header
-    val glow = colors.firstOrNull()?.copy(alpha = 0.35f) ?: Color.Transparent
+    val glow = androidx.compose.animation.animateColorAsState(
+        colors.firstOrNull()?.copy(alpha = 0.35f) ?: Color.Transparent,
+        androidx.compose.animation.core.tween(450), label = "glow",
+    )
 
+    // Not inside a Surface: give plain Text the theme's text colour (it was defaulting to black).
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    ) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(glow, MaterialTheme.colorScheme.background), endY = 900f))
+            // Read in the draw phase, so the fading glow redraws only the background, not the screen.
+            .drawBehind { drawRect(Brush.verticalGradient(listOf(glow.value, bg), endY = 900f)) }
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            Text(
-                room.name,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    room.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    when {
+                        !s.known && s.connected == 0 -> "Connecting to ${room.lights.size} lights…"
+                        s.anyOn && s.onCount == s.total -> "All ${s.total} lights on"
+                        s.anyOn -> "${s.onCount} of ${s.total} lights on"
+                        else -> "All lights off"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit room") }
             Switch(
                 checked = s.anyOn,
@@ -128,7 +150,7 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         PillSlider(
             value = if (s.anyOn) briToFraction(s.brightness) else 0f,
             onChange = { LightController.brightnessLive(room.id, room.lights, fractionToBri(it)) },
@@ -138,23 +160,27 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
         )
 
         // Scenes live right here, always visible: first tile saves the current look.
-        Spacer(Modifier.height(18.dp))
-        Text("Scenes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(22.dp))
+        SectionLabel("Scenes")
+        Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Box(
                     Modifier
                         .width(132.dp)
-                        .height(84.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, (colors.firstOrNull() ?: Amber).copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                        .height(92.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
                         .clickable { savingScene = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Add, null, tint = colors.firstOrNull() ?: Amber)
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background((colors.firstOrNull() ?: Amber).copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Default.Add, null, tint = colors.firstOrNull() ?: Amber, modifier = Modifier.size(20.dp)) }
+                        Spacer(Modifier.height(6.dp))
                         Text("Save current", style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -164,23 +190,22 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Tabs.forEachIndexed { i, label ->
-                SegmentedButton(
-                    selected = tab == i,
-                    onClick = { tab = i },
-                    shape = SegmentedButtonDefaults.itemShape(i, Tabs.size),
-                ) { Text(label) }
-            }
-        }
+        Spacer(Modifier.height(22.dp))
+        PillTabs(Tabs, tab, { tab = it }, accent = colors.firstOrNull() ?: Amber)
         Spacer(Modifier.height(12.dp))
 
-        if (room.lights.size > 1) {
+        if (room.lights.size > 1 && tab != 2) {
             FilterChip(
                 selected = linked,
                 onClick = { linked = !linked },
-                label = { Text(if (linked) "Moving all lights together" else "Moving one light at a time") },
+                label = { Text(if (linked) "All lights together" else "One light at a time · tap a light below") },
+                leadingIcon = {
+                    Icon(
+                        if (linked) Icons.Default.Check else Icons.Default.Edit, null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                shape = RoundedCornerShape(16.dp),
             )
         }
 
@@ -188,7 +213,15 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             0 -> if (colorLights.isEmpty()) {
                 NoteText("None of these bulbs support colour.")
             } else {
-                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     ColorWheel(
                         mode = WheelMode.COLOR,
                         pins = colorLights.map { a ->
@@ -223,7 +256,15 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
             1 -> if (whiteLights.isEmpty()) {
                 NoteText("None of these bulbs support white tones.")
             } else {
-                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     ColorWheel(
                         mode = WheelMode.WHITE,
                         pins = whiteLights.mapIndexed { i, a ->
@@ -250,12 +291,19 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
                     onPick = { p -> p.mired?.let { m -> scope.launch { LightController.setMired(targets(whiteLights), m) } } },
                 )
             }
-            else -> Unit
+            else -> EffectsPanel(room, live)
         }
 
-        Spacer(Modifier.height(20.dp))
-        Text("Lights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("Lights", Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = { addingLights = true }) {
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add lights")
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             room.lights.forEach { a ->
                 LightTile(
@@ -269,8 +317,10 @@ fun RoomDetailScreen(roomId: String, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(32.dp))
     }
+    }
 
     if (editing) RoomEditor(room, data, onDismiss = { editing = false })
+    if (addingLights) AddLightsSheet(onDismiss = { addingLights = false }, intoRoomId = room.id)
     if (savingScene) {
         NameDialog(
             title = "Save current look as a scene",
@@ -326,9 +376,9 @@ private fun SceneTile(scene: Scene, modifier: Modifier) {
     val ink = if (c.luminance() > 0.5f) Color.Black else Color.White
     Box(
         modifier
-            .height(84.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(c, c.copy(alpha = 0.5f))))
+            .height(92.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(c, c.copy(alpha = 0.45f))))
             .clickable { scope.launch { LightController.applyScene(scene) } }
             .padding(14.dp),
         contentAlignment = Alignment.BottomStart,
@@ -342,27 +392,31 @@ private fun SceneTile(scene: Scene, modifier: Modifier) {
 private fun LightTile(address: String, data: AppData, live: LiveLight?, selected: Boolean, onSelect: () -> Unit) {
     val scope = rememberCoroutineScope()
     val st = live?.state
-    val color = st?.takeIf { it.on }?.let { displayColor(it).asColor() }
+    val color = st?.takeIf { it.on }?.let { animateColors(listOf(displayColor(it).asColor())).first() }
     val name = data.light(address)?.name ?: address
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .then(if (selected) Modifier.border(2.dp, color ?: Amber, RoundedCornerShape(22.dp)) else Modifier)
+            .then(if (selected) Modifier.border(2.dp, color ?: Amber, RoundedCornerShape(24.dp)) else Modifier)
             .clickable(onClick = onSelect)
             .padding(12.dp),
     ) {
         Box(
             Modifier
-                .size(40.dp)
+                .size(42.dp)
                 .clip(CircleShape)
-                .background(
-                    color?.let { Brush.radialGradient(listOf(it, it.copy(alpha = 0.45f))) }
-                        ?: Brush.radialGradient(listOf(Color(0xFF3A3540), Color(0xFF2A2630)))
-                )
-        )
+                .background(color?.copy(alpha = 0.22f) ?: MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                androidx.compose.ui.res.painterResource(dev.beam.lights.R.drawable.ic_bulb), null,
+                tint = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
