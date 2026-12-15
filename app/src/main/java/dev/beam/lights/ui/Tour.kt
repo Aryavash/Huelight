@@ -235,5 +235,12 @@ fun buildTour(hasLights: Boolean, hasRooms: Boolean, hasScenes: Boolean): List<T
     add(TourStep("tab_lights", TourScreen.HOME, "Lights tab", "Every bulb you've paired. Rename, reconnect or remove them here."))
     add(TourStep("tab_settings", TourScreen.HOME, "Settings", "Widgets, Live mode, Quick Settings tiles, and this tour again whenever you need it."))
     add(TourStep("widgets_section", TourScreen.SETTINGS, "Home screen widgets", "Control lights without opening the app. Long-press your home screen → Widgets → Huelight. Pick what the Room widget shows, which scenes the Scene grid has, or add a Shortcut: one button that does whatever you choose."))
+    if (android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true)) add(
+        TourStep(
+            "lockscreen_widgets", TourScreen.SETTINGS, "Widgets on your lock screen",
+            "On a Galaxy, lock screen widgets from other apps need Samsung's free Good Lock app: install it from the Galaxy Store, " +
+                "add the LockStar module, edit your lock screen there and add a Huelight widget. The buttons then work without unlocking.",
+        )
+    )
     add(TourStep("help_button", TourScreen.SETTINGS, "Need help?", "Tap here for answers to common questions. That's it, enjoy your lights!"))
 }

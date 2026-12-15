@@ -52,6 +52,10 @@ private val Faq = listOf(
         "Long-press an empty spot on your home screen, tap Widgets and find Huelight. Room controls handles one room, " +
         "Scene grid shows your scenes, and Shortcut is a single button that does what you choose. Change what they " +
         "show in Settings → Widgets; long-press a widget to change its room or action.",
+    "Can I put widgets on my Samsung lock screen?" to
+        "Yes, with Samsung's free Good Lock app (stock One UI only allows Samsung's own lock screen widgets). Install " +
+        "Good Lock from the Galaxy Store, add the LockStar module and turn it on, edit the lock screen, tap Widgets and " +
+        "pick a Huelight widget. Its buttons work without unlocking.",
     "How do I remove a bulb completely?" to
         "Tap ⋮ next to the light and choose Remove. To unpair it fully, also forget it in Android's Bluetooth settings.",
     "Do I need a Hue bridge?" to

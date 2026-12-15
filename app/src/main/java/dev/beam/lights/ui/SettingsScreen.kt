@@ -232,6 +232,28 @@ private fun WidgetSettings(data: AppData) {
             WidgetKind("Scene grid", "Your scenes as one-tap buttons")
             WidgetKind("Shortcut", "One button that does what you choose: a room on/off, a scene, an effect, or everything off")
         }
+        if (isSamsung) {
+            SettingsDivider()
+            Column(Modifier.tourTarget("lockscreen_widgets").padding(16.dp)) {
+                Text("On your Samsung lock screen", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "One UI only allows Samsung's own widgets on the lock screen, so this uses Samsung's free Good Lock app:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                LockStep(1, "Install Good Lock from the Galaxy Store.")
+                LockStep(2, "Open Good Lock and install the LockStar module, then switch LockStar on.")
+                LockStep(3, "In LockStar, tap the lock screen preview to edit it, then tap Widgets.")
+                LockStep(4, "Find Huelight and pick Room controls, Shortcut or Scene grid. Place it and tap Save.")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Buttons on lock screen widgets work without unlocking. Opening the app from them asks you to unlock first. Menu names can differ a little between One UI and Good Lock versions.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         SettingsDivider()
         Column(Modifier.padding(16.dp)) {
             Text("Room widget shows", style = MaterialTheme.typography.titleSmall)
@@ -318,5 +340,19 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private val isSamsung = android.os.Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+@Composable
+private fun LockStep(n: Int, text: String) {
+    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) { Text("$n", style = MaterialTheme.typography.labelSmall) }
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 1.dp))
     }
 }
