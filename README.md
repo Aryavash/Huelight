@@ -1,6 +1,8 @@
-# Beam
+# Huelight
 
 An Android app for controlling Philips Hue **Bluetooth** bulbs directly from your phone. It needs no bridge.
+
+Free and open source (MIT). No account, no cloud, no ads, no tracking: the app only talks to your bulbs over Bluetooth.
 
 ## What's in it
 
@@ -9,7 +11,7 @@ An Android app for controlling Philips Hue **Bluetooth** bulbs directly from you
 - **Room widget** (resizable): power button, a tappable 10-step brightness bar, a warm→cool bar and the
   room's scenes. Extra rows appear as you make it taller. Long-press → reconfigure to change the room.
 - **Scene grid widget** (resizable): every scene as a coloured tile.
-- **Quick Settings tiles** "Beam 1–3": each one toggles a room or applies a scene (set in Settings).
+- **Quick Settings tiles** "Huelight 1–3": each one toggles a room or applies a scene (set in Settings).
 - **Effects** (room → *Effects* tab): Rainbow, Rainbow wave, My colours (your own palette, up to 8), Party, Ocean,
   Fireplace, Candle and Breathe, with Speed and Effect brightness sliders. Tap a card to start it and tap again to stop.
   A notification with a Stop button keeps it running in the background. Changing a light's power, colour or scene stops
@@ -29,10 +31,10 @@ Samsung publishes no separate third-party lock screen widget API.
 - **Native One UI picker**: tested on a Galaxy S26 (One UI 9.0, Android 17). The lock screen editor only lists
   Samsung's own apps (Camera, Clock, Device care, Samsung Health, Weather). Even Samsung's private
   `samsung.appwidget.colorful.info` metadata with `targetHost=home|lock_and_aod` was accepted by the system but did
-  not get Beam listed, so it was not kept. The `keyguard` declaration still covers AOSP-style hosts (Android 16 QPR2+)
+  not get Huelight listed, so it was not kept. The `keyguard` declaration still covers AOSP-style hosts (Android 16 QPR2+)
   and any future One UI that opens the picker.
 - **Good Lock → LockStar** (the way to do it on One UI today, tested with LockStar 9.0.00.5): in the LockStar editor
-  tap the **LockStar** button → **App Widgets** → Beam → *Room controls*. (The *Add widgets* button under the clock is
+  tap the **LockStar** button → **App Widgets** → Huelight → *Room controls*. (The *Add widgets* button under the clock is
   One UI's own Samsung-only list.) LockStar starts it at ~195×100 dp, which gives the compact layout; tap the widget
   and drag its corner handles to full width for the same layout as the home screen. Brightness taps on the locked
   screen reach the bulbs in under a second without unlocking.
@@ -43,14 +45,14 @@ Samsung publishes no separate third-party lock screen widget API.
   Glance routes taps in scrolling lists through an activity, which would demand an unlock. LockStar reports itself as
   a home screen host, so for one-tap scenes there use *Room controls* (its scene row works locked).
 - Anything that opens the app (setting up a room, reconfiguring) still asks you to unlock. This is intentional.
-- Lock screen taps work after the first unlock following a reboot. Before then, Android keeps Beam's saved data locked.
+- Lock screen taps work after the first unlock following a reboot. Before then, Android keeps Huelight's saved data locked.
 
 ## Galaxy Watch (Wear OS) app: `wear/`
 
 - **App**: shows your rooms with on/off switches. Open a room and turn the bezel or crown to change brightness.
-- **Tile** ("Beam lights"): a remote for one room, with on/off, −/+ brightness and six colour swatches.
+- **Tile** ("Huelight"): a remote for one room, with on/off, −/+ brightness and six colour swatches.
   Tap the room name to switch rooms.
-- The watch sends commands to Beam on the phone over the Wear OS Data Layer, and the phone talks to the bulbs.
+- The watch sends commands to Huelight on the phone over the Wear OS Data Layer, and the phone talks to the bulbs.
   Room status syncs back automatically, so no bulbs need pairing on the watch. Both apps share the
   package name `dev.beam.lights` and must be signed with the same key.
 
@@ -90,3 +92,10 @@ The phone and watch apps must always be signed with the same key. The watch APK
 A bulb only accepts pairing while it's in pairing mode. That means a new or factory-reset bulb for a few
 minutes after power-on, or a bulb set to "Make visible" in the Philips Hue app. Android phones can hold
 roughly 7 simultaneous Bluetooth LE connections, so very large rooms connect in turn.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+Huelight is an independent project. It is not affiliated with, endorsed by or sponsored by Signify or Philips.
+Philips and Hue are trademarks of their respective owners and are used here only to describe which bulbs the app works with.

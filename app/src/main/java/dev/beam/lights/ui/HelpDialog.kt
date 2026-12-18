@@ -36,9 +36,13 @@ private val Faq = listOf(
         "Bulbs can only be paired while they're in pairing mode. That's a new or reset bulb for a few minutes after " +
         "you switch it on, or after \"Make visible\" in the Philips Hue app. Keep your phone close to the bulb, " +
         "switch it off and on again, then search. Scanning the QR code on the bulb is the most reliable way.",
+    "My lights stopped responding (also from the watch or widgets)" to
+        "Sometimes a bulb's Bluetooth gets stuck. Switch the lights off and on at the wall switch or power socket, " +
+        "wait a few seconds, then try again. This resets the bulbs and almost always fixes it.",
     "A light says \"Not connected\"" to
         "Bluetooth only reaches about 10 metres and walls shorten that. Move closer, make sure the bulb has power " +
-        "(the wall switch is on), then tap ⋮ next to the light and choose Reconnect.",
+        "(the wall switch is on), then tap ⋮ next to the light and choose Reconnect. Still nothing? Switch it off " +
+        "and on at the wall.",
     "Can a light be in more than one room?" to
         "Yes. A light can be in any number of rooms, so you can make a room like \"Downstairs\" that also covers " +
         "lights from other rooms.",
